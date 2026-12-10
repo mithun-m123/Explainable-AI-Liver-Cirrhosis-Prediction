@@ -10,36 +10,48 @@ const TEST_MODES = [
     icon: '📋',
     title: 'Symptoms Only',
     subtitle: 'Early Screening Tool',
-    accuracy: 'Basic',
+    accuracyLabel: 'Symptom screening',
     accuracyColor: '#f59e0b',
-    description: 'Quick screening based on visible symptoms and clinical history. No lab work needed.',
+    description: 'Symptom-based screening estimate. No lab work needed.',
     tabs: ['symptoms'],
-    badge: 'Fast · No labs required',
+    badge: 'Symptoms only · separate from lab model',
     badgeColor: '#f59e0b',
   },
   {
-    id: 'symptoms_labs',
+    id: 'labs_only',
     icon: '🧪',
-    title: 'Symptoms + Lab Values',
-    subtitle: 'Clinical Assessment',
-    accuracy: 'High',
-    accuracyColor: '#10b981',
-    description: 'Combines symptom data with blood test results for a comprehensive and accurate prediction.',
-    tabs: ['symptoms', 'labs'],
-    badge: 'Recommended · High accuracy',
+    title: 'Enter Lab Values',
+    subtitle: 'Manual Laboratory Assessment',
+    accuracyLabel: 'Experimental model',
+    accuracyColor: '#f59e0b',
+    description: 'Enter whichever laboratory values you have. No report upload is needed.',
+    tabs: ['labs'],
+    badge: 'Manual lab entry · experimental',
     badgeColor: '#10b981',
   },
   {
-    id: 'full',
-    icon: '🏥',
-    title: 'Full Assessment',
-    subtitle: 'Complete Diagnostic',
-    accuracy: 'Highest',
-    accuracyColor: '#667eea',
-    description: 'Most thorough evaluation — symptoms, lab values, and liver imaging combined.',
-    tabs: ['symptoms', 'labs', 'imaging'],
-    badge: 'Maximum accuracy',
-    badgeColor: '#667eea',
+    id: 'lab_report',
+    icon: '📄',
+    title: 'Upload Lab Report',
+    subtitle: 'Report OCR Assessment',
+    accuracyLabel: 'Experimental model',
+    accuracyColor: '#f59e0b',
+    description: 'Upload a report and let OCR read available values. No manual lab entry is requested.',
+    tabs: ['labs'],
+    badge: 'Report upload · OCR required',
+    badgeColor: '#6366f1',
+  },
+  {
+    id: 'scan_image',
+    icon: '🩻',
+    title: 'Ultrasound Scan',
+    subtitle: 'Fibrosis Stage Assessment',
+    accuracyLabel: 'Experimental model',
+    accuracyColor: '#64748b',
+    description: 'Upload a liver ultrasound image for an experimental F0-F4 fibrosis-stage estimate.',
+    tabs: ['imaging'],
+    badge: 'Ultrasound · F0-F4 stages',
+    badgeColor: '#64748b',
   },
 ];
 
@@ -110,11 +122,13 @@ const DiagnosisPage = ({ onPrediction }) => {
   const [providedLabValues, setProvidedLabValues] = useState(new Set());
   const [imageFile,        setImageFile]        = useState(null);
   const [imagePreview,     setImagePreview]     = useState(null);
+  const [scanResult,       setScanResult]       = useState(null);
   const [loading,          setLoading]          = useState(false);
   const [error,            setError]            = useState('');
-  const [labMode,          setLabMode]          = useState('manual');
   const [labReportFile,    setLabReportFile]    = useState(null);
   const [labReportPreview, setLabReportPreview] = useState(null);
+  const [ultrasoundFile,   setUltrasoundFile]   = useState(null);
+  const [ultrasoundPreview, setUltrasoundPreview] = useState(null);
   const [ocrLoading,       setOcrLoading]       = useState(false);
   const [ocrResult,        setOcrResult]        = useState(null);
   const labInputRef = useRef(null);
@@ -123,17 +137,42 @@ const DiagnosisPage = ({ onPrediction }) => {
   const tabs = currentMode?.tabs || [];
 
   /* ── Handlers ────────────────────────────────────────────────── */
-  const handleSelectMode = (id) => { setSelectedMode(id); setActiveTab('symptoms'); setError(''); };
+  const handleSelectMode = (id) => {
+    const mode = TEST_MODES.find(item => item.id === id);
+    setSelectedMode(id);
+    setActiveTab(mode?.tabs?.[0] || 'symptoms');
+    setError('');
+    setImageFile(null);
+    setImagePreview(null);
+    setScanResult(null);
+    setUltrasoundFile(null);
+    setUltrasoundPreview(null);
+    if (id === 'labs_only' || id === 'lab_report') {
+      setProvidedLabValues(new Set());
+      setSymptoms(prev => ({
+        ...prev,
+        ...Object.fromEntries(LAB_FIELDS.map(({ name }) => [name, DEFAULT_SYMPTOMS[name]])),
+      }));
+      setLabReportFile(null);
+      setLabReportPreview(null);
+      setOcrResult(null);
+    }
+  };
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
     if (OCR_EXTRACTABLE.has(name)) {
-      setProvidedLabValues(prev => new Set(prev).add(name));
+      setProvidedLabValues(prev => {
+        const next = new Set(prev);
+        if (value === '') next.delete(name);
+        else next.add(name);
+        return next;
+      });
     }
     setSymptoms(prev => ({
       ...prev,
       [name]: type === 'checkbox' ? checked
-        : (type === 'number' || type === 'range') ? (parseFloat(value) || 0)
+        : (type === 'number' || type === 'range') ? (value === '' && OCR_EXTRACTABLE.has(name) ? '' : parseFloat(value) || 0)
         : value,
     }));
   };
@@ -142,23 +181,50 @@ const DiagnosisPage = ({ onPrediction }) => {
     const file = e.target.files[0];
     if (!file) return;
     setImageFile(file);
+    setScanResult(null);
+    setError('');
+    if (/\.(nii|nii\.gz)$/i.test(file.name)) {
+      setImagePreview(null);
+      return;
+    }
     const r = new FileReader();
     r.onload = ev => setImagePreview(ev.target.result);
     r.readAsDataURL(file);
   };
 
-  const handleLabReportChange = (e) => {
-    const file = e.target.files[0];
+  const setLabReport = (file) => {
     if (!file) return;
     setLabReportFile(file);
     setOcrResult(null);
+    setError('');
+    setProvidedLabValues(new Set());
+    setSymptoms(prev => ({
+      ...prev,
+      ...Object.fromEntries(LAB_FIELDS.map(({ name }) => [name, DEFAULT_SYMPTOMS[name]])),
+    }));
     const r = new FileReader();
     r.onload = ev => setLabReportPreview(ev.target.result);
     r.readAsDataURL(file);
   };
 
+  const handleLabReportChange = (e) => setLabReport(e.target.files[0]);
+
+  const handleUltrasoundChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setUltrasoundFile(file);
+    const reader = new FileReader();
+    reader.onload = event => setUltrasoundPreview(event.target.result);
+    reader.readAsDataURL(file);
+  };
+
   const handleRemoveLabReport = () => {
     setLabReportFile(null); setLabReportPreview(null); setOcrResult(null);
+    setProvidedLabValues(new Set());
+    setSymptoms(prev => ({
+      ...prev,
+      ...Object.fromEntries(LAB_FIELDS.map(({ name }) => [name, DEFAULT_SYMPTOMS[name]])),
+    }));
     if (labInputRef.current) labInputRef.current.value = '';
   };
 
@@ -173,8 +239,8 @@ const DiagnosisPage = ({ onPrediction }) => {
       });
       const data = res.data;
       if (!data._ocr_available) {
-        setOcrResult({ status: 'unavailable', message: 'OCR not available on this server. Please fill manually.' });
-        setLabMode('manual'); return;
+        setOcrResult({ status: 'unavailable', message: 'Report OCR is not available on this server. Choose Enter Lab Values to use the separate manual assessment.' });
+        return;
       }
       if (data._error) { setOcrResult({ status: 'error', message: data._error }); return; }
       const extracted = {}, missing = [];
@@ -187,7 +253,7 @@ const DiagnosisPage = ({ onPrediction }) => {
         return;
       }
       setSymptoms(prev => ({ ...prev, ...extracted }));
-      setProvidedLabValues(prev => new Set([...prev, ...Object.keys(extracted)]));
+      setProvidedLabValues(new Set(Object.keys(extracted)));
       setOcrResult({ status: 'success', extracted, missing });
     } catch (err) {
       setOcrResult({ status: 'error', message: err.response?.data?.detail || 'Failed to process image.' });
@@ -196,20 +262,47 @@ const DiagnosisPage = ({ onPrediction }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const missingLabs = LAB_FIELDS.filter(({ name }) => !providedLabValues.has(name));
-    if (selectedMode !== 'symptoms_only' && missingLabs.length) {
-      setError(`Enter or extract all required lab results before diagnosis: ${missingLabs.map(({ label }) => label).join(', ')}.`);
+    if (selectedMode === 'scan_image') {
+      if (!imageFile) {
+        setError('Select a scan image to upload.');
+        return;
+      }
+      setLoading(true); setError('');
+      try {
+        const form = new FormData();
+        form.append('image', imageFile);
+        const response = await api.post('/ai/predict/image', form, {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        });
+        setScanResult(response.data);
+      } catch (err) {
+        setError(err.response?.data?.detail || 'Ultrasound analysis failed. Please try again.');
+      } finally { setLoading(false); }
       return;
     }
-    if (!symptoms.age || isNaN(symptoms.age) || symptoms.age < 1) {
+    if (selectedMode === 'lab_report' && (!labReportFile || ocrResult?.status !== 'success')) {
+      setError(ocrResult?.message || 'Upload a report image and extract its values before running the report assessment.');
+      return;
+    }
+    const usesLabValues = ['labs_only', 'lab_report'].includes(selectedMode);
+    if (usesLabValues && providedLabValues.size === 0) {
+      setError('Enter or extract at least one laboratory value to run this assessment.');
+      return;
+    }
+    if (!['labs_only', 'lab_report'].includes(selectedMode) && (!symptoms.age || isNaN(symptoms.age) || symptoms.age < 1)) {
       setError('Please enter a valid age.'); return;
     }
     setLoading(true); setError('');
     try {
       const form = new FormData();
-      form.append('symptoms', JSON.stringify(symptoms));
-      form.append('assessment_mode', selectedMode);
-      if (imageFile && tabs.includes('imaging')) form.append('image', imageFile);
+      const inputValues = usesLabValues
+        ? Object.fromEntries([...providedLabValues].map(name => [name, symptoms[name]]))
+        : symptoms;
+      form.append('symptoms', JSON.stringify(inputValues));
+      form.append('assessment_mode', selectedMode === 'lab_report' ? 'labs_only' : selectedMode);
+      if (selectedMode === 'lab_report' && ultrasoundFile) {
+        form.append('image', ultrasoundFile);
+      }
       const response = await api.post('/predict', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
@@ -235,7 +328,7 @@ const DiagnosisPage = ({ onPrediction }) => {
                 <div className="mode-card-icon">{mode.icon}</div>
                 <div className="mode-accuracy-badge"
                   style={{ background: mode.accuracyColor + '20', color: mode.accuracyColor, border: `1px solid ${mode.accuracyColor}` }}>
-                  {mode.accuracy} Accuracy
+                  {mode.accuracyLabel}
                 </div>
               </div>
               <div className="mode-card-title">{mode.title}</div>
@@ -278,7 +371,7 @@ const DiagnosisPage = ({ onPrediction }) => {
         </div>
         <div className="mode-accuracy-pill"
           style={{ background: currentMode.accuracyColor + '20', color: currentMode.accuracyColor, border: `1px solid ${currentMode.accuracyColor}` }}>
-          {currentMode.accuracy} Accuracy Mode
+          {currentMode.accuracyLabel}
         </div>
       </div>
 
@@ -429,37 +522,20 @@ const DiagnosisPage = ({ onPrediction }) => {
           {activeTab === 'labs' && (
             <div className="form-section">
               <div className="section-header">
-                <h3>Laboratory Results</h3>
+                <h3>{selectedMode === 'lab_report' ? 'Upload Lab Report' : 'Enter Lab Values'}</h3>
                 <p className="section-hint">
-                  Ranges match the Mayo Clinic PBC trial dataset. Upload a lab report image for auto-fill.
+                  {selectedMode === 'lab_report'
+                    ? 'Upload a report image and OCR will read whichever lab values it can. No manual lab entry is requested.'
+                    : 'Enter any lab results you have; at least one is required. No report upload is needed.'}
                 </p>
               </div>
 
-              {/* Platelets note */}
-              <div className="platelets-note">
-                <span className="info-icon">💡</span>
-                <span>
-                  <strong>Platelets:</strong> Enter in ×10³/µL — e.g. enter <strong>251</strong> for 251,000/µL.
-                  PBC patients often show elevated Alk. Phosphatase and Cholesterol — values above the healthy
-                  reference range are expected and normal for this disease.
-                </span>
-              </div>
-
-              {/* Upload / Manual toggle */}
-              <div className="lab-mode-toggle">
-                <button type="button" className={`mode-btn ${labMode === 'upload' ? 'active' : ''}`}
-                  onClick={() => setLabMode('upload')}>📷 Upload Lab Report</button>
-                <button type="button" className={`mode-btn ${labMode === 'manual' ? 'active' : ''}`}
-                  onClick={() => setLabMode('manual')}>✏️ Fill Manually</button>
-              </div>
-
-              {/* Upload mode */}
-              {labMode === 'upload' && (
+              {selectedMode === 'lab_report' ? (
+                <>
                 <div className="lab-upload-section">
                   <div className="lab-upload-info">
                     <span className="info-icon">ℹ️</span>
-                    <p>Upload a clear photo or scan of your liver function / blood test report.
-                      Values are auto-extracted. You can review and correct them before submitting.</p>
+                    <p>The prediction will use only values OCR can read. More available values may improve the estimate, but all nine are not required.</p>
                   </div>
                   {!labReportPreview ? (
                     <div className="lab-drop-zone"
@@ -468,12 +544,7 @@ const DiagnosisPage = ({ onPrediction }) => {
                       onDrop={e => {
                         e.preventDefault();
                         const f = e.dataTransfer.files[0];
-                        if (f) {
-                          setLabReportFile(f); setOcrResult(null);
-                          const r = new FileReader();
-                          r.onload = ev => setLabReportPreview(ev.target.result);
-                          r.readAsDataURL(f);
-                        }
+                        setLabReport(f);
                       }}>
                       <input ref={labInputRef} type="file" accept="image/*"
                         style={{ display: 'none' }} onChange={handleLabReportChange} />
@@ -507,7 +578,7 @@ const DiagnosisPage = ({ onPrediction }) => {
                     <div className={`ocr-result ocr-${ocrResult.status}`}>
                       {ocrResult.status === 'success' ? (
                         <>
-                          <div className="ocr-result-title">✅ {Object.keys(ocrResult.extracted).length} values extracted</div>
+                          <div className="ocr-result-title">✅ {Object.keys(ocrResult.extracted).length} of {LAB_FIELDS.length} lab values extracted</div>
                           <div className="ocr-chips">
                             {Object.entries(ocrResult.extracted).map(([k, v]) => {
                               const f = LAB_FIELDS.find(x => x.name === k);
@@ -515,7 +586,7 @@ const DiagnosisPage = ({ onPrediction }) => {
                             })}
                           </div>
                           {ocrResult.missing?.length > 0 && (
-                            <p className="ocr-missing">⚠️ Could not read: {ocrResult.missing.map(m => LAB_FIELDS.find(x => x.name === m)?.label || m).join(', ')} — fill manually.</p>
+                            <p className="ocr-missing">⚠️ Could not read: {ocrResult.missing.map(m => LAB_FIELDS.find(x => x.name === m)?.label || m).join(', ')}. The prediction will use the extracted values only.</p>
                           )}
                         </>
                       ) : (
@@ -523,35 +594,75 @@ const DiagnosisPage = ({ onPrediction }) => {
                       )}
                     </div>
                   )}
-                  {(ocrResult?.status === 'success' || ocrResult?.status === 'empty' || ocrResult?.status === 'error') && (
-                    <div className="ocr-review-label">📝 Review &amp; correct extracted values below:</div>
+                </div>
+
+                <div className="lab-upload-section">
+                  <div className="lab-upload-info">
+                    <span className="info-icon">🩻</span>
+                    <p>Optional: add a liver ultrasound image to include a separate experimental fibrosis-stage estimate with your lab result.</p>
+                  </div>
+                  {!ultrasoundFile ? (
+                    <label className="lab-drop-zone">
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff,image/*"
+                        onChange={handleUltrasoundChange}
+                        style={{ display: 'none' }}
+                      />
+                      <div className="drop-icon">🩻</div>
+                      <p><strong>Choose an ultrasound image</strong> (optional)</p>
+                      <p className="drop-hint">JPG, PNG, BMP, TIFF — max 25 MB</p>
+                    </label>
+                  ) : (
+                    <div className="lab-preview-area">
+                      <div className="lab-preview-img-wrap">
+                        <img src={ultrasoundPreview} alt="Ultrasound scan" className="lab-report-img" />
+                      </div>
+                      <div className="lab-preview-actions">
+                        <span className="file-name-chip">🩻 {ultrasoundFile.name}</span>
+                        <button type="button" className="btn-remove-lab" onClick={() => {
+                          setUltrasoundFile(null);
+                          setUltrasoundPreview(null);
+                        }}>✕ Remove</button>
+                      </div>
+                    </div>
                   )}
                 </div>
+                </>
+              ) : (
+                <>
+                  <div className="platelets-note">
+                    <span className="info-icon">💡</span>
+                    <span>
+                      <strong>Platelets:</strong> Enter in ×10³/µL — e.g. enter <strong>251</strong> for 251,000/µL.
+                      PBC patients often show elevated Alk. Phosphatase and Cholesterol — values above the healthy
+                      reference range are expected and normal for this disease.
+                    </span>
+                  </div>
+                  <div className="lab-fields-section">
+                    <div className="lab-grid">
+                      {LAB_FIELDS.map(({ name, label, unit, min, max, step, normal }) => {
+                        const hasUserValue = providedLabValues.has(name);
+                        return (
+                          <div key={name} className="form-group lab-group">
+                            <label>
+                              {label} <span className="required">*</span> <span className="unit-badge">{unit}</span>
+                            </label>
+                            <input type="number" name={name}
+                              value={!hasUserValue ? '' : symptoms[name]}
+                              onChange={handleChange} min={min} max={max} step={step}
+                              placeholder={`e.g. ${DEFAULT_SYMPTOMS[name]}`} />
+                            <span className="normal-range">Healthy ref: {normal} {unit}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </>
               )}
 
-              {/* Lab fields grid */}
-              <div className={`lab-fields-section ${labMode === 'upload' && !ocrResult ? 'lab-fields-hidden' : ''}`}>
-                <div className="lab-grid">
-                  {LAB_FIELDS.map(({ name, label, unit, min, max, step, normal }) => {
-                    const wasExtracted = ocrResult?.status === 'success' && ocrResult.extracted?.[name] !== undefined;
-                    return (
-                      <div key={name} className={`form-group lab-group ${wasExtracted ? 'ocr-filled' : ''}`}>
-                        <label>
-                          {label} <span className="unit-badge">{unit}</span>
-                          {wasExtracted && <span className="ocr-badge">OCR</span>}
-                        </label>
-                        <input type="number" name={name} value={symptoms[name]}
-                          onChange={handleChange} min={min} max={max} step={step}
-                          placeholder={`e.g. ${DEFAULT_SYMPTOMS[name]}`} />
-                        <span className="normal-range">Healthy ref: {normal} {unit}</span>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
               <div className="tab-nav-btns">
-                <button type="button" className="btn-back" onClick={() => setActiveTab('symptoms')}>← Back</button>
+                {tabs.includes('symptoms') && <button type="button" className="btn-back" onClick={() => setActiveTab('symptoms')}>← Back</button>}
                 {tabs.includes('imaging') && (
                   <button type="button" className="btn-next" onClick={() => setActiveTab('imaging')}>
                     Next: Medical Imaging →
@@ -565,40 +676,48 @@ const DiagnosisPage = ({ onPrediction }) => {
           {activeTab === 'imaging' && (
             <div className="form-section">
               <div className="section-header">
-                <h3>Medical Imaging <span className="optional-badge">Optional</span></h3>
+                <h3>Liver Ultrasound Image</h3>
                 <p className="section-hint">
-                  Upload a liver ultrasound, CT, or MRI scan. Trained on the 7272660 dataset
-                  (Normal / Benign / Malignant, 735 liver ultrasound images).
+                  Upload a liver ultrasound image in JPG, PNG, BMP, or TIFF format to estimate the fibrosis stage.
                 </p>
               </div>
               <div className={`image-upload-zone ${imagePreview ? 'has-image' : ''}`}>
-                {!imagePreview ? (
+                {!imageFile ? (
                   <>
-                    <input type="file" accept="image/*" onChange={handleImageChange} id="image-input" />
+                    <input type="file" accept=".jpg,.jpeg,.png,.bmp,.tif,.tiff,image/*" onChange={handleImageChange} id="image-input" />
                     <label htmlFor="image-input" className="upload-label">
                       <div className="upload-icon">📁</div>
-                      <div className="upload-text"><strong>Click to upload</strong> or drag and drop</div>
-                      <div className="upload-hint">JPG, PNG, BMP — up to 10 MB</div>
+                      <div className="upload-text"><strong>Click to upload</strong> an ultrasound image</div>
+                      <div className="upload-hint">JPG, PNG, BMP, TIFF — up to 25 MB</div>
                     </label>
                   </>
                 ) : (
                   <div className="image-preview">
-                    <img src={imagePreview} alt="Scan" />
+                    <img src={imagePreview} alt="Ultrasound scan" />
                     <div className="image-info">
                       <span>📎 {imageFile?.name}</span>
                       <button type="button" className="btn-remove-img"
-                        onClick={() => { setImageFile(null); setImagePreview(null); }}>✕ Remove</button>
+                        onClick={() => { setImageFile(null); setImagePreview(null); setScanResult(null); }}>✕ Remove</button>
                     </div>
                   </div>
                 )}
               </div>
-              <div className="imaging-note">
-                <div className="note-icon">ℹ️</div>
-                <p>Image classifier trained on 735 liver ultrasound images — Normal / Benign / Malignant.
-                  Prediction still works without an image; imaging adds 25% weight to the final score.</p>
-              </div>
+              {scanResult && (
+                <div className="scan-result" role="status">
+                  <h4>Predicted Fibrosis Stage</h4>
+                  <p><strong>{scanResult.prediction?.stage || 'Unavailable'}:</strong> {scanResult.prediction?.stage_label || ''}</p>
+                  {scanResult.prediction?.confidence != null && (
+                    <p><strong>Model confidence:</strong> {(scanResult.prediction.confidence * 100).toFixed(1)}%</p>
+                  )}
+                  <div className="stage-probabilities">
+                    {Object.entries(scanResult.prediction?.stage_probabilities || {}).map(([stage, probability]) => (
+                      <span key={stage}>{stage}: {(probability * 100).toFixed(1)}%</span>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="tab-nav-btns">
-                <button type="button" className="btn-back" onClick={() => setActiveTab('labs')}>← Back</button>
+                <button type="button" className="btn-back" onClick={() => setSelectedMode(null)}>← Change Assessment</button>
               </div>
             </div>
           )}
@@ -606,10 +725,10 @@ const DiagnosisPage = ({ onPrediction }) => {
           {/* Submit */}
           <div className="form-actions">
             <div className="submit-info">
-              Mode: <strong>{currentMode?.title}</strong>
+                Mode: <strong>{currentMode?.title}</strong>
               <span className="submit-mode-badge"
                 style={{ background: currentMode?.badgeColor + '20', color: currentMode?.badgeColor }}>
-                {currentMode?.accuracy} Accuracy
+                {currentMode?.accuracyLabel}
               </span>
             </div>
             <button type="submit"

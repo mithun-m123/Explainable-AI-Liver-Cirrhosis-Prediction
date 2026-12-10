@@ -211,30 +211,31 @@ class MedicalReportGenerator:
     def _add_symptoms_analysis(self, pdf: FPDF, data: Dict[str, Any]):
         """Add symptoms analysis section"""
         pdf.set_font("Arial", "B", 14)
-        pdf.cell(0, 12, "Symptoms Analysis", 0, 1)
+        section_title = "Laboratory Assessment" if data.get('symptoms', {}).get('assessment_mode') == 'labs_only' else "Symptoms Analysis"
+        pdf.cell(0, 12, section_title, 0, 1)
         pdf.ln(2)
 
         pdf.set_font("Arial", "", 11)
         symptoms = data.get('symptoms', {})
 
-        # Key symptoms
-        key_symptoms = [
-            ('Age', symptoms.get('age')),
-            ('Sex', 'Male' if symptoms.get('sex') == 1 else 'Female'),
-            ('Fatigue Level', symptoms.get('fatigue_level')),
-            ('Alcohol Consumption', symptoms.get('alcohol_consumption')),
-            ('Weight Loss (kg)', symptoms.get('weight_loss_kg')),
-            ('Abdominal Swelling', 'Yes' if symptoms.get('abdominal_swelling') else 'No'),
-            ('Appetite Loss', 'Yes' if symptoms.get('appetite_loss') else 'No'),
-            ('Jaundice', 'Yes' if symptoms.get('jaundice') else 'No'),
-            ('Fever', 'Yes' if symptoms.get('fever') else 'No'),
-        ]
+        if symptoms.get('assessment_mode') != 'labs_only':
+            key_symptoms = [
+                ('Age', symptoms.get('age')),
+                ('Sex', 'Male' if symptoms.get('sex') == 1 else 'Female'),
+                ('Fatigue Level', symptoms.get('fatigue_level')),
+                ('Alcohol Consumption', symptoms.get('alcohol_consumption')),
+                ('Weight Loss (kg)', symptoms.get('weight_loss_kg')),
+                ('Abdominal Swelling', 'Yes' if symptoms.get('abdominal_swelling') else 'No'),
+                ('Appetite Loss', 'Yes' if symptoms.get('appetite_loss') else 'No'),
+                ('Jaundice', 'Yes' if symptoms.get('jaundice') else 'No'),
+                ('Fever', 'Yes' if symptoms.get('fever') else 'No'),
+            ]
 
-        for symptom, value in key_symptoms:
-            pdf.cell(60, 8, f"{symptom}:", 0, 0)
-            pdf.cell(0, 8, str(value), 0, 1)
+            for symptom, value in key_symptoms:
+                pdf.cell(60, 8, f"{symptom}:", 0, 0)
+                pdf.cell(0, 8, str(value), 0, 1)
 
-        pdf.ln(5)
+            pdf.ln(5)
 
         # Lab values
         pdf.set_font("Arial", "B", 12)

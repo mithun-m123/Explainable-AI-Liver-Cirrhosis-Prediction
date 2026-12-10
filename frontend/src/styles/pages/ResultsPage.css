@@ -78,6 +78,13 @@
 .risk-info { flex: 1; }
 .risk-title { font-size: 1.6em; font-weight: 800; letter-spacing: 0.05em; }
 .risk-stage { color: #475569; font-size: 1em; margin-top: 0.2rem; font-weight: 500; }
+.ultrasound-result-card { padding: 1.25rem 1.5rem; border: 1px solid #c7d2fe; border-left: 5px solid #6366f1; border-radius: 10px; background: #eef2ff; color: #334155; }
+.ultrasound-result-card h2 { margin: .35rem 0; color: #1e293b; font-size: 1.1rem; }
+.ultrasound-result-card p { margin: .35rem 0; }
+.ultrasound-disclaimer { color: #64748b; font-size: .85rem; }
+.lab-coverage-card { padding: 1.15rem 1.5rem; border: 1px solid #bae6fd; border-left: 5px solid #0284c7; border-radius: 10px; background: #f0f9ff; color: #334155; }
+.lab-coverage-card h2 { margin: 0 0 .45rem; color: #0c4a6e; font-size: 1.05rem; }
+.lab-coverage-card p { margin: .35rem 0; }
 
 .risk-confidence { text-align: right; }
 .conf-value { font-size: 2em; font-weight: 800; color: #1e293b; }

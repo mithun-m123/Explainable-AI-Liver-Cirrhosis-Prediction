@@ -91,10 +91,10 @@ FIELD_PATTERNS = [
      [r"triglyceride", r"trig\b", r"vldl\s*chol"],
      "mg/dl", 1.0),
 
-    # Platelets  ×10³/µL  — stored as raw number (e.g. 220 → 220000 if in K)
+    # Platelets are passed to the model in ×10³/µL (e.g. 251 for 251,000/µL).
     ("platelets",
      [r"platelet\s*(?:count)?", r"plt\b", r"thrombocyte"],
-     "k/ul", 1000.0),   # most reports show in K/µL
+     "k/ul", 1.0),
 
     # Prothrombin Time  seconds
     ("prothrombin",
@@ -217,29 +217,27 @@ def extract_lab_values(image_bytes: bytes) -> Dict[str, float]:
 # ── Sanity bounds (match SymptomData constraints) ─────────────────────────────
 
 _BOUNDS = {
-    "bilirubin":     (0.1,  20.0),
+    "bilirubin":     (0.1,  28.0),
     "albumin":       (1.0,   5.0),
-    "cholesterol":   (100,  400),
-    "ast":           (10,  1000),
-    "alk_phos":      (40,   500),
-    "copper":        (10,   200),
-    "triglycerides": (50,   500),
-    "platelets":     (50000, 500000),
-    "prothrombin":   (8,    20),
+    "cholesterol":   (50,  1800),
+    "ast":           (5,   460),
+    "alk_phos":      (35,  14000),
+    "copper":        (4,   590),
+    "triglycerides": (20,  600),
+    "platelets":     (50, 500),
+    "prothrombin":   (8,    18),
     "alt":           (5,   1000),
 }
 
 
 def _sanity_clip(field: str, value: float) -> Optional[float]:
+    if field == "platelets" and 50000 <= value <= 500000:
+        return value / 1000.0
+
     bounds = _BOUNDS.get(field)
     if bounds is None:
         return value
     lo, hi = bounds
     if lo <= value <= hi:
         return value
-    # Try without the platelet scale if it overshoots
-    if field == "platelets" and value > hi:
-        smaller = value / 1000.0      # Maybe already in units not K
-        if lo <= smaller <= hi:
-            return smaller
     return None  # discard implausible value

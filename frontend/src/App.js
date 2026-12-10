@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import './App.css';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
@@ -53,8 +53,7 @@ function App() {
   const sidebarClass = sidebarOpen && userAuthenticated ? 'sidebar-open' : 'sidebar-closed';
 
   return (
-    <Router>
-      <div className="App">
+    <div className="App">
         <Navbar
           toggleSidebar={toggleSidebar}
           isAuthenticated={userAuthenticated}
@@ -117,8 +116,7 @@ function App() {
             </Routes>
           </main>
         </div>
-      </div>
-    </Router>
+    </div>
   );
 }
 

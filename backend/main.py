@@ -32,6 +32,7 @@ from pathlib import Path
 
 # Add ai_pipeline to path
 sys.path.insert(0, str(Path(__file__).parent.parent / 'ai_pipeline'))
+from ultrasound_features import extract_features as extract_ultrasound_features
 
 # Optional ML/DL imports
 try:
@@ -57,7 +58,7 @@ except ImportError:
 # Import local modules
 from database import get_db, engine, SessionLocal, User, DiagnosisRecord, ChatSession, ChatMessage
 from schemas import (
-    UserCreate, UserLogin, DiagnosisRequest, DiagnosisResponse,
+    UserCreate, UserLogin, DiagnosisRequest, DiagnosisResponse, PartialLabValues,
     ChatRequest, ChatResponse, PredictionResult, SymptomData
 )
 from auth import get_current_user, create_access_token, verify_token
@@ -128,6 +129,52 @@ if RAG_CHATBOT_AVAILABLE:
         logger.info("✓ RAG Chatbot loaded successfully")
     except Exception as e:
         logger.error(f"✗ Failed to load RAG Chatbot: {e}")
+
+
+def _predict_ultrasound_image(contents: bytes, filename: Optional[str]) -> Dict[str, Any]:
+    filename = (filename or "").lower()
+    if not filename.endswith((".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff")):
+        raise HTTPException(
+            status_code=415,
+            detail="Upload a liver ultrasound image in JPG, PNG, BMP, or TIFF format.",
+        )
+    if not contents:
+        raise HTTPException(status_code=400, detail="The uploaded ultrasound image is empty.")
+    if len(contents) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="The ultrasound image exceeds the 25 MB upload limit.")
+
+    model_path = Path(__file__).parent / "models" / "ultrasound_fibrosis_classifier.joblib"
+    if not model_path.exists():
+        raise HTTPException(
+            status_code=503,
+            detail="Ultrasound stage analysis is unavailable because its model has not been trained yet.",
+        )
+
+    image_array = cv2.imdecode(np.frombuffer(contents, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image_array is None:
+        raise HTTPException(status_code=422, detail="The uploaded file is not a supported image.")
+
+    features = extract_ultrasound_features(image_array).reshape(1, -1)
+    model = joblib.load(model_path)
+    stage = str(model.predict(features)[0])
+    probability_row = model.predict_proba(features)[0]
+    probabilities = {
+        str(label): float(probability)
+        for label, probability in zip(model.classes_, probability_row)
+    }
+    return {
+        "stage": stage,
+        "stage_label": {
+            "F0": "No fibrosis detected",
+            "F1": "Mild fibrosis",
+            "F2": "Moderate fibrosis",
+            "F3": "Severe fibrosis",
+            "F4": "Cirrhosis",
+        }.get(stage, stage),
+        "confidence": probabilities.get(stage),
+        "stage_probabilities": probabilities,
+    }
+
 
 # Security
 security = HTTPBearer()
@@ -351,35 +398,75 @@ async def predict_cirrhosis(
     try:
         # Parse symptoms
         symptom_payload = json.loads(symptoms)
-        symptom_data = SymptomData(**symptom_payload)
-        if assessment_mode not in {"symptoms_only", "symptoms_labs", "full"}:
+        if assessment_mode not in {"symptoms_only", "symptoms_labs", "full", "labs_only"}:
             raise HTTPException(status_code=422, detail="Invalid assessment mode")
+        if assessment_mode == "labs_only":
+            lab_values = PartialLabValues(**symptom_payload)
+            lab_payload = lab_values.model_dump(exclude_none=True)
+            if not lab_payload:
+                raise HTTPException(status_code=422, detail="Provide at least one laboratory value.")
+            symptom_data = None
+        else:
+            lab_values = None
+            lab_payload = None
+            symptom_data = SymptomData(**symptom_payload)
 
-        # Process image if provided
-        image_data = None
+        if image and assessment_mode != "labs_only":
+            raise HTTPException(status_code=422, detail="Use the separate scan-image assessment for image uploads.")
+
+        ultrasound_result = None
         if image:
-            contents = await image.read()
-            nparr = np.frombuffer(contents, np.uint8)
-            image_data = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            contents = await image.read(25 * 1024 * 1024 + 1)
+            ultrasound_result = _predict_ultrasound_image(contents, image.filename)
 
         # Make prediction
-        prediction_result = await model_handler.predict(
-            symptoms=symptom_data,
-            image=image_data,
-            symptoms_only=assessment_mode == "symptoms_only",
-        )
+        if assessment_mode == "labs_only":
+            if not model_handler.partial_lab_models:
+                raise HTTPException(
+                    status_code=503,
+                    detail="Partial laboratory model is not trained. Run ai_pipeline/train_partial_lab.py.",
+                )
+            prediction_result = await model_handler.predict_labs(lab_payload)
+        else:
+            prediction_result = await model_handler.predict(
+                symptoms=symptom_data,
+                image=None,
+                symptoms_only=assessment_mode == "symptoms_only",
+            )
 
         # Generate explanations
         explanations = await xai_explainer.explain_prediction(
             prediction_result=prediction_result,
             symptom_data=symptom_data,
-            image_data=image_data
+            image_data=None
         )
 
         # Save diagnosis record
-        symptom_dict = symptom_data.model_dump() if hasattr(symptom_data, "model_dump") else symptom_data.dict()
+        if lab_values is not None:
+            symptom_dict = {"assessment_mode": "labs_only", **lab_payload}
+        else:
+            symptom_dict = symptom_data.model_dump() if hasattr(symptom_data, "model_dump") else symptom_data.dict()
+            symptom_dict["assessment_mode"] = assessment_mode
         prediction_dict = prediction_result.model_dump() if hasattr(prediction_result, "model_dump") else prediction_result.dict()
         explanation_dict = explanations.model_dump() if hasattr(explanations, "model_dump") else explanations.dict()
+        if ultrasound_result is not None:
+            explanation_dict["ultrasound_result"] = ultrasound_result
+            explanations.ultrasound_result = ultrasound_result
+        if lab_payload is not None:
+            provided_fields = [field.replace("_", " ").title() for field in lab_payload]
+            coverage = {
+                "provided_fields": provided_fields,
+                "provided_count": len(provided_fields),
+                "total_fields": len(PartialLabValues.model_fields),
+                "is_partial": len(provided_fields) < len(PartialLabValues.model_fields),
+            }
+            if coverage["is_partial"]:
+                coverage["reliability_note"] = (
+                    "This estimate used only the laboratory values provided. "
+                    "Fewer available values may reduce reliability; consult a clinician."
+                )
+            explanation_dict["lab_input_coverage"] = coverage
+            explanations.lab_input_coverage = coverage
         diagnosis_record = DiagnosisRecord(
             user_id=current_user.id,
             symptoms=symptom_dict,
@@ -389,11 +476,6 @@ async def predict_cirrhosis(
             risk_level=prediction_result.risk_level,
             recommended_actions=prediction_result.recommendations
         )
-
-        if image_data is not None:
-            # Convert image to base64 for storage
-            _, buffer = cv2.imencode('.jpg', image_data)
-            diagnosis_record.image_data = base64.b64encode(buffer).decode()
 
         db.add(diagnosis_record)
         db.commit()
@@ -936,24 +1018,16 @@ async def predict_from_image(
     db: Session = Depends(get_db)
 ):
     """
-    Predict liver cirrhosis from medical image (DL model).
-    Accepts: JPEG, PNG, BMP, TIFF
+    Predict an F0-F4 fibrosis stage from a liver ultrasound image.
     """
-    if not ai_system or not ai_system.dl_engine:
-        raise HTTPException(status_code=503, detail="DL Engine not available")
-    
     try:
-        contents = await image.read()
-        prediction = ai_system.predict_from_image(contents)
-        
-        if 'error' in prediction:
-            raise HTTPException(status_code=400, detail=prediction['error'])
-        
+        contents = await image.read(25 * 1024 * 1024 + 1)
+        prediction = _predict_ultrasound_image(contents, image.filename)
         return {
             "prediction": prediction,
             "image_name": image.filename,
             "timestamp": datetime.utcnow(),
-            "source": "dl_engine"
+            "source": "ultrasound_fibrosis_classifier",
         }
     except HTTPException:
         raise

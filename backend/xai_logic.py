@@ -69,7 +69,10 @@ class XAIExplainer:
         """Generate comprehensive explanations for prediction"""
         try:
             # Generate SHAP explanation for symptoms
-            shap_explanation = await self._generate_shap_explanation(symptom_data)
+            shap_explanation = (
+                await self._generate_shap_explanation(symptom_data)
+                if symptom_data is not None else None
+            )
 
             # Generate Grad-CAM explanation for image if available
             gradcam_explanation = None

@@ -289,6 +289,30 @@
   object-fit: contain;
 }
 
+.scan-result {
+  background: #f0fdf4;
+  border: 1px solid #86efac;
+  border-radius: 10px;
+  color: #166534;
+  margin-bottom: 1rem;
+  padding: 1rem;
+}
+
+.scan-result h4,
+.scan-result p { margin: 0 0 0.5rem; }
+.stage-probabilities {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+.stage-probabilities span {
+  background: #dcfce7;
+  border-radius: 999px;
+  font-size: 0.82em;
+  padding: 0.3rem 0.6rem;
+}
+
 .image-info {
   display: flex;
   align-items: center;

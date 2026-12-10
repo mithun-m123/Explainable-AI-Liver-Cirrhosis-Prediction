@@ -63,6 +63,33 @@ class SymptomData(BaseModel):
     platelets: float = Field(251, ge=20, le=600, description="Platelets (×10³/µL) — enter e.g. 251 for 251,000/µL")
     prothrombin: float = Field(10.6, ge=8.0, le=18.0, description="Prothrombin time (seconds)")
 
+
+class LabValues(BaseModel):
+    """Required laboratory inputs for the lab-only stage model."""
+    bilirubin: float = Field(..., ge=0.1, le=28.0)
+    cholesterol: float = Field(..., ge=50, le=1800)
+    albumin: float = Field(..., ge=1.0, le=5.0)
+    copper: float = Field(..., ge=4, le=590)
+    alk_phos: float = Field(..., ge=35, le=14000)
+    ast: float = Field(..., ge=5, le=460)
+    triglycerides: float = Field(..., ge=20, le=600)
+    platelets: float = Field(..., ge=20, le=600)
+    prothrombin: float = Field(..., ge=8.0, le=18.0)
+
+
+class PartialLabValues(BaseModel):
+    """Any available laboratory inputs for the partial-feature stage model."""
+    bilirubin: Optional[float] = Field(None, ge=0.1, le=28.0)
+    cholesterol: Optional[float] = Field(None, ge=50, le=1800)
+    albumin: Optional[float] = Field(None, ge=1.0, le=5.0)
+    copper: Optional[float] = Field(None, ge=4, le=590)
+    alk_phos: Optional[float] = Field(None, ge=35, le=14000)
+    ast: Optional[float] = Field(None, ge=5, le=460)
+    triglycerides: Optional[float] = Field(None, ge=20, le=600)
+    platelets: Optional[float] = Field(None, ge=20, le=600)
+    prothrombin: Optional[float] = Field(None, ge=8.0, le=18.0)
+
+
 # Prediction result schemas
 class PredictionResult(BaseModel):
     stage: str = Field(..., description="Predicted cirrhosis stage (0-4)")
@@ -93,6 +120,8 @@ class ExplanationResult(BaseModel):
     natural_language_explanation: str = Field(..., description="Human-readable explanation")
     key_factors: List[str] = Field(..., description="Key factors influencing prediction")
     confidence_interpretation: str = Field(..., description="Confidence score interpretation")
+    ultrasound_result: Optional[Dict[str, Any]] = None
+    lab_input_coverage: Optional[Dict[str, Any]] = None
 
 # Diagnosis schemas
 class DiagnosisRequest(BaseModel):

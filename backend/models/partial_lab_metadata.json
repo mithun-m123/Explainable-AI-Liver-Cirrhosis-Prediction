@@ -1,0 +1,81 @@
+{
+  "dataset": "datasets/cirrhosis.csv",
+  "features": [
+    "Bilirubin",
+    "Cholesterol",
+    "Albumin",
+    "Copper",
+    "Alk_Phos",
+    "SGOT",
+    "Tryglicerides",
+    "Platelets",
+    "Prothrombin"
+  ],
+  "training_strategy": "One classifier per non-empty available-feature subset; train only on rows complete for that subset.",
+  "subset_models": 511,
+  "evaluation": {
+    "1": {
+      "subset_count": 9,
+      "mean_accuracy": 0.42545637716057183,
+      "mean_weighted_f1": 0.3677495682877418,
+      "min_training_samples": 282,
+      "max_training_samples": 412
+    },
+    "2": {
+      "subset_count": 36,
+      "mean_accuracy": 0.4394514283132103,
+      "mean_weighted_f1": 0.3791287501517099,
+      "min_training_samples": 278,
+      "max_training_samples": 412
+    },
+    "3": {
+      "subset_count": 84,
+      "mean_accuracy": 0.4557887806727515,
+      "mean_weighted_f1": 0.40252814328942843,
+      "min_training_samples": 276,
+      "max_training_samples": 410
+    },
+    "4": {
+      "subset_count": 126,
+      "mean_accuracy": 0.46038661896249394,
+      "mean_weighted_f1": 0.41194880924185073,
+      "min_training_samples": 276,
+      "max_training_samples": 399
+    },
+    "5": {
+      "subset_count": 126,
+      "mean_accuracy": 0.46166085122346723,
+      "mean_weighted_f1": 0.41668142521793206,
+      "min_training_samples": 276,
+      "max_training_samples": 312
+    },
+    "6": {
+      "subset_count": 84,
+      "mean_accuracy": 0.4620651811941529,
+      "mean_weighted_f1": 0.41870003909128894,
+      "min_training_samples": 276,
+      "max_training_samples": 310
+    },
+    "7": {
+      "subset_count": 36,
+      "mean_accuracy": 0.4720518253519102,
+      "mean_weighted_f1": 0.4307222624225172,
+      "min_training_samples": 276,
+      "max_training_samples": 306
+    },
+    "8": {
+      "subset_count": 9,
+      "mean_accuracy": 0.48214285714285715,
+      "mean_weighted_f1": 0.4439877452580446,
+      "min_training_samples": 276,
+      "max_training_samples": 280
+    },
+    "9": {
+      "subset_count": 1,
+      "mean_accuracy": 0.5357142857142857,
+      "mean_weighted_f1": 0.4934014985304467,
+      "min_training_samples": 276,
+      "max_training_samples": 276
+    }
+  }
+}

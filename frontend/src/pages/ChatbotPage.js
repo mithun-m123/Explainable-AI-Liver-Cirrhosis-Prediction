@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import '../styles/pages/ChatbotPage.css';
-import { chatbotAPI, authAPI } from '../api';
+import { chatAPI } from '../api';
 
 const ChatbotPage = () => {
   const [loading, setLoading] = useState(true);
@@ -19,8 +19,7 @@ const ChatbotPage = () => {
           return;
         }
 
-        const user = await authAPI.getCurrentUser();
-        const res = await chatbotAPI.startChatSession(user.id);
+        const res = await chatAPI.start();
         setSessionId(res.session_id);
         setMessages(prev => [...prev, { type: 'bot', content: res.message }]);
       } catch (e) {
@@ -44,7 +43,7 @@ const ChatbotPage = () => {
     setMessages(prev => [...prev, { type: 'user', content: text }]);
     setInput('');
     try {
-      const res = await chatbotAPI.sendMessage(sessionId, text);
+      const res = await chatAPI.send(sessionId, text);
       setMessages(prev => [...prev, { type: 'bot', content: res.message }]);
     } catch (e) {
       console.error('Send message error', e);
