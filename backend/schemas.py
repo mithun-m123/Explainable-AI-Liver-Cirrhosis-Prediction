@@ -61,7 +61,37 @@ class SymptomData(BaseModel):
     ast: float = Field(115, ge=5, le=460, description="AST/SGOT (IU/L)")
     triglycerides: float = Field(108, ge=20, le=600, description="Triglycerides (mg/dL)")
     platelets: float = Field(251, ge=20, le=600, description="Platelets (×10³/µL) — enter e.g. 251 for 251,000/µL")
-    prothrombin: float = Field(10.6, ge=8.0, le=18.0, description="Prothrombin time (seconds)")
+    prothrombin: float = Field(10.6, ge=8.0, le=30.0, description="Prothrombin time (seconds) — extended to 30s for severe coagulopathy")
+
+# Clinical insights schema — personalised per-report analysis
+class ClinicalInsights(BaseModel):
+    fib4: float = Field(0.0, description="FIB-4 fibrosis index computed from patient labs")
+    apri: float = Field(0.0, description="APRI score computed from patient labs")
+    abnormal_flags: List[str] = Field(
+        default_factory=list,
+        description="Lab values outside normal range with deviation details"
+    )
+    probable_causes: List[str] = Field(
+        default_factory=list,
+        description="Probable causes of liver damage inferred from abnormal lab values"
+    )
+    lifestyle: List[str] = Field(
+        default_factory=list,
+        description="Personalised lifestyle precautions based on this patient's labs and stage"
+    )
+    food_habits: List[str] = Field(
+        default_factory=list,
+        description="Personalised dietary do/don't based on this patient's lab abnormalities"
+    )
+    suggestions: List[str] = Field(
+        default_factory=list,
+        description="Specific follow-up tests, clinical actions, and monitoring schedule"
+    )
+    summary: str = Field(
+        "",
+        description="2-sentence plain-English summary of findings"
+    )
+
 
 # Prediction result schemas
 class PredictionResult(BaseModel):
@@ -73,6 +103,11 @@ class PredictionResult(BaseModel):
     recommendations: List[str] = Field(default_factory=list, description="Treatment recommendations")
     follow_up_required: bool = Field(False, description="Whether follow-up is required")
     specialist_referral: bool = Field(False, description="Whether specialist referral needed")
+    clinical_insights: Optional[ClinicalInsights] = Field(
+        None,
+        description="Personalised causes, food habits, lifestyle precautions and suggestions "
+                    "derived from this patient's specific lab values"
+    )
 
 # Explanation schemas
 class SHAPExplanation(BaseModel):

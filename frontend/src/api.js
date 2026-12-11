@@ -96,4 +96,7 @@ export const chatAPI = {
   async history(sessionId) { return (await api.get(`/chat/history/${encodeURIComponent(sessionId)}`)).data; },
 };
 
+// Alias for backward compatibility
+export const chatbotAPI = chatAPI;
+
 export default api;

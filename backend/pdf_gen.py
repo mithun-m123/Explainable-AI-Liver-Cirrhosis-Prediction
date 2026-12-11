@@ -116,6 +116,9 @@ class MedicalReportGenerator:
         # Recommendations
         self._add_recommendations(pdf, data)
 
+        # Personalised clinical insights (causes, food, lifestyle, suggestions)
+        self._add_clinical_insights(pdf, data)
+
         # Explanations
         self._add_explanations(pdf, data)
 
@@ -292,6 +295,129 @@ class MedicalReportGenerator:
             pdf.cell(0, 8, "Referral to hepatologist or gastroenterologist advised.", 0, 1)
 
         pdf.ln(10)
+
+    # ── helper: render a numbered list section ────────────────────────────
+    def _add_bullet_section(self, pdf: FPDF, title: str, items: list,
+                             font_size: int = 10):
+        """Render a titled, numbered-list section. Skipped when items is empty."""
+        if not items:
+            return
+        pdf.set_font("Arial", "B", 12)
+        pdf.cell(0, 10, title, 0, 1)
+        pdf.set_font("Arial", "", font_size)
+        for i, item in enumerate(items, 1):
+            # Wrap long lines with multi_cell
+            pdf.multi_cell(0, 6, f"{i}. {item}")
+            pdf.ln(1)
+        pdf.ln(4)
+
+    def _add_clinical_insights(self, pdf: FPDF, data: Dict[str, Any]):
+        """
+        Render the personalised clinical-insights block.
+
+        Sections:
+          Summary
+          Abnormal Lab Flags
+          FIB-4 / APRI indices
+          Probable Causes
+          Lifestyle Precautions
+          Dietary Guidance
+          Suggested Follow-up Actions
+        """
+        prediction = data.get('prediction', {})
+        ci = prediction.get('clinical_insights')
+        if not ci:
+            return                          # nothing to render
+
+        # ── Section header ────────────────────────────────────────────────
+        pdf.add_page()
+        pdf.set_font("Arial", "B", 15)
+        pdf.set_fill_color(240, 248, 255)   # light blue tint
+        pdf.cell(0, 12, "Personalised Clinical Insights", 0, 1, fill=True)
+        pdf.ln(3)
+
+        # ── Summary ───────────────────────────────────────────────────────
+        summary = ci.get('summary', '')
+        if summary:
+            pdf.set_font("Arial", "I", 10)
+            pdf.multi_cell(0, 6, summary)
+            pdf.ln(4)
+
+        # ── FIB-4 / APRI ──────────────────────────────────────────────────
+        fib4 = ci.get('fib4', 0.0)
+        apri = ci.get('apri', 0.0)
+
+        def fib4_interp(v):
+            if v < 1.3:   return "Low fibrosis risk"
+            if v < 2.67:  return "Intermediate zone"
+            if v < 6.5:   return "Significant fibrosis"
+            return "Cirrhosis range"
+
+        def apri_interp(v):
+            if v < 0.5:   return "Unlikely significant fibrosis"
+            if v < 1.5:   return "Moderate fibrosis"
+            if v < 2.0:   return "Significant fibrosis"
+            return "Cirrhosis likely"
+
+        pdf.set_font("Arial", "B", 12)
+        pdf.cell(0, 10, "Fibrosis Index Summary", 0, 1)
+        pdf.set_font("Arial", "", 10)
+        pdf.cell(50, 7, "FIB-4 Index:", 0, 0)
+        pdf.cell(0, 7, f"{fib4:.2f}  —  {fib4_interp(fib4)}", 0, 1)
+        pdf.cell(50, 7, "APRI Score:", 0, 0)
+        pdf.cell(0, 7, f"{apri:.2f}  —  {apri_interp(apri)}", 0, 1)
+        pdf.ln(5)
+
+        # ── Abnormal lab flags ─────────────────────────────────────────────
+        flags = ci.get('abnormal_flags', [])
+        if flags and flags != ["All measured lab values are within normal reference ranges."]:
+            pdf.set_font("Arial", "B", 12)
+            pdf.cell(0, 10, "Abnormal Laboratory Findings", 0, 1)
+            pdf.set_font("Arial", "", 10)
+            for flag in flags:
+                pdf.set_x(15)
+                pdf.multi_cell(0, 6, f"  \x95  {flag}")   # bullet char
+                pdf.ln(1)
+            pdf.ln(4)
+        else:
+            pdf.set_font("Arial", "I", 10)
+            pdf.cell(0, 7, "All measured lab values are within normal reference ranges.", 0, 1)
+            pdf.ln(4)
+
+        # ── Probable causes ────────────────────────────────────────────────
+        self._add_bullet_section(
+            pdf, "Probable Causes of Liver Damage",
+            ci.get('probable_causes', [])
+        )
+
+        # ── Lifestyle precautions ──────────────────────────────────────────
+        self._add_bullet_section(
+            pdf, "Lifestyle Precautions",
+            ci.get('lifestyle', [])
+        )
+
+        # ── Dietary guidance ───────────────────────────────────────────────
+        self._add_bullet_section(
+            pdf, "Dietary Guidance (Food Habits)",
+            ci.get('food_habits', [])
+        )
+
+        # ── Suggested follow-up ────────────────────────────────────────────
+        self._add_bullet_section(
+            pdf, "Suggested Follow-up Actions & Tests",
+            ci.get('suggestions', [])
+        )
+
+        # ── Disclaimer ────────────────────────────────────────────────────
+        pdf.set_font("Arial", "I", 8)
+        pdf.multi_cell(
+            0, 5,
+            "These insights are generated automatically from laboratory values using "
+            "evidence-based clinical thresholds (EASL/AASLD guidelines). They are "
+            "intended to support — not replace — clinical judgement. Always consult "
+            "a qualified hepatologist before acting on this information."
+        )
+        pdf.ln(5)
 
     def _add_explanations(self, pdf: FPDF, data: Dict[str, Any]):
         """Add AI explanations section"""

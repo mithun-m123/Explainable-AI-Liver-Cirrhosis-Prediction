@@ -1,0 +1,28 @@
+{
+  "type": "image_fibrosis_classifier",
+  "dataset": "ultrasound/liver-fibrosis/Dataset (F0-F4)",
+  "total_images": 6323,
+  "feature_dim": 294,
+  "n_classes": 4,
+  "class_mapping": {
+    "0": "Stage 1 - Mild Fibrosis",
+    "1": "Stage 2 - Moderate Fibrosis",
+    "2": "Stage 3 - Severe Fibrosis",
+    "3": "Stage 4 - Cirrhosis"
+  },
+  "folder_mapping": {
+    "F0": 0,
+    "F1": 1,
+    "F2": 2,
+    "F3": 2,
+    "F4": 3
+  },
+  "accuracy_test": 0.987352,
+  "f1_weighted": 0.987239,
+  "ensemble_weights": {
+    "xgb": 0.55,
+    "rf": 0.45
+  },
+  "xgb_accuracy": 0.98419,
+  "rf_accuracy": 0.98419
+}

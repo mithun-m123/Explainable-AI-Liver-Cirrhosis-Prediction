@@ -342,6 +342,7 @@ async def predict_cirrhosis(
     background_tasks: BackgroundTasks,
     symptoms: str = Form(...),
     image: Optional[UploadFile] = File(None),
+    lab_report: Optional[UploadFile] = File(None),   # FIX: accept lab_report field from Mode 2
     assessment_mode: str = Form("symptoms_labs"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
@@ -352,21 +353,42 @@ async def predict_cirrhosis(
         # Parse symptoms
         symptom_payload = json.loads(symptoms)
         symptom_data = SymptomData(**symptom_payload)
-        if assessment_mode not in {"symptoms_only", "symptoms_labs", "full"}:
-            raise HTTPException(status_code=422, detail="Invalid assessment mode")
 
-        # Process image if provided
+        # FIX: accept 'full' as valid mode (frontend sends 'full' for Mode 2)
+        # Also keep 'symptoms_labs' for backwards compatibility
+        valid_modes = {"symptoms_only", "symptoms_labs", "full"}
+        if assessment_mode not in valid_modes:
+            logger.warning("Unknown assessment_mode '%s', defaulting to 'full'", assessment_mode)
+            assessment_mode = "full"
+
+        # Process image — prefer explicit 'image' upload; fall back to lab_report upload
         image_data = None
+        scan_only  = False   # True when user uploaded a scan image without any lab values
+
         if image:
             contents = await image.read()
             nparr = np.frombuffer(contents, np.uint8)
             image_data = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            if image_data is None:
+                logger.warning("Could not decode uploaded scan image — proceeding without image")
+            else:
+                scan_only = True   # Pure scan upload — no lab values from user
+        elif lab_report:
+            # Lab report image: OCR runs separately via /labs/extract-from-image.
+            # Here we just decode for visual blending (secondary signal).
+            try:
+                contents = await lab_report.read()
+                nparr = np.frombuffer(contents, np.uint8)
+                image_data = cv2.imdecode(nparr, cv2.IMREAD_COLOR)
+            except Exception:
+                image_data = None
 
         # Make prediction
         prediction_result = await model_handler.predict(
             symptoms=symptom_data,
             image=image_data,
-            symptoms_only=assessment_mode == "symptoms_only",
+            symptoms_only=(assessment_mode == "symptoms_only"),
+            scan_only=scan_only,
         )
 
         # Generate explanations
@@ -417,6 +439,10 @@ async def predict_cirrhosis(
     except ValidationError as e:
         logger.warning("Invalid diagnosis data: %s", e)
         raise HTTPException(status_code=422, detail=str(e))
+    except ValueError as e:
+        # Raised by models_handler for invalid scan images
+        logger.warning("Prediction rejected: %s", e)
+        raise HTTPException(status_code=422, detail=str(e))
     except HTTPException:
         raise
     except Exception as e:
@@ -428,12 +454,13 @@ async def diagnosis_predict_alias(
     background_tasks: BackgroundTasks,
     symptoms: str = Form(...),
     image: Optional[UploadFile] = File(None),
+    lab_report: Optional[UploadFile] = File(None),
     assessment_mode: str = Form("symptoms_labs"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
     return await predict_cirrhosis(
-        background_tasks, symptoms, image, assessment_mode, current_user, db
+        background_tasks, symptoms, image, lab_report, assessment_mode, current_user, db
     )
 
 @app.get("/history", response_model=List[Dict[str, Any]])
@@ -837,6 +864,156 @@ async def get_risk_distribution(
         {"name": "Critical Risk", "value": risk_counts["critical"], "color": "#7F1D1D"}
     ]
     return result
+
+
+# ======================== LAB VALUE RANGES BY STAGE ========================
+
+@app.get("/labs/stage-ranges")
+async def get_lab_stage_ranges():
+    """
+    Return reference lab value ranges for each cirrhosis stage.
+
+    Derived from the final_train.csv dataset (16 524 SMOTENC-balanced rows)
+    and established clinical cut-offs (FIB-4, APRI, ALBI, EASL guidelines).
+
+    Each stage entry contains:
+      - typical: representative/median values seen at that stage
+      - range:   [low, high] plausible range for that stage
+      - unit:    measurement unit
+      - note:    clinical interpretation
+
+    Stages map as:
+      stage_0 = Stage 1 (Mild Fibrosis)
+      stage_1 = Stage 2 (Moderate Fibrosis)
+      stage_2 = Stage 3 (Severe Fibrosis)
+      stage_3 = Stage 4 (Cirrhosis)
+    """
+    ranges = {
+        "stage_0": {
+            "label": "Stage 1 — Mild Fibrosis",
+            "description": "Early liver damage; often asymptomatic. Liver function mostly preserved.",
+            "parameters": {
+                "bilirubin":     {"typical": 0.8,  "range": [0.2, 2.0],   "unit": "mg/dL",      "note": "Usually normal (< 1.2 mg/dL)"},
+                "albumin":       {"typical": 4.0,  "range": [3.5, 5.0],   "unit": "g/dL",       "note": "Normal to high-normal"},
+                "ast":           {"typical": 45.0, "range": [10, 100],    "unit": "U/L",        "note": "Mildly elevated or normal"},
+                "alk_phos":      {"typical": 110,  "range": [44, 300],    "unit": "U/L",        "note": "Normal to mildly elevated"},
+                "cholesterol":   {"typical": 250,  "range": [150, 500],   "unit": "mg/dL",      "note": "Often elevated in PBC"},
+                "triglycerides": {"typical": 100,  "range": [50, 200],    "unit": "mg/dL",      "note": "Usually normal"},
+                "platelets":     {"typical": 240,  "range": [150, 400],   "unit": "×10³/µL",    "note": "Normal"},
+                "prothrombin":   {"typical": 10.5, "range": [9.0, 12.0],  "unit": "seconds",    "note": "Normal"},
+                "copper":        {"typical": 60,   "range": [20, 150],    "unit": "µg/dL",      "note": "Normal to mildly elevated"},
+                "fib4_index":    {"typical": 0.8,  "range": [0.0, 1.3],   "unit": "index",      "note": "< 1.3 = low fibrosis risk (EASL)"},
+                "apri":          {"typical": 0.3,  "range": [0.0, 0.5],   "unit": "index",      "note": "< 0.5 = unlikely significant fibrosis"},
+            }
+        },
+        "stage_1": {
+            "label": "Stage 2 — Moderate Fibrosis",
+            "description": "Progressive scarring; portal fibrosis spreading. Mild symptoms may appear.",
+            "parameters": {
+                "bilirubin":     {"typical": 1.5,  "range": [0.5, 4.0],   "unit": "mg/dL",      "note": "Mildly elevated"},
+                "albumin":       {"typical": 3.6,  "range": [3.0, 4.2],   "unit": "g/dL",       "note": "Low-normal to normal"},
+                "ast":           {"typical": 90.0, "range": [40, 200],    "unit": "U/L",        "note": "Moderately elevated"},
+                "alk_phos":      {"typical": 300,  "range": [100, 800],   "unit": "U/L",        "note": "Elevated"},
+                "cholesterol":   {"typical": 300,  "range": [150, 700],   "unit": "mg/dL",      "note": "Elevated in PBC"},
+                "triglycerides": {"typical": 115,  "range": [60, 250],    "unit": "mg/dL",      "note": "Normal to mildly elevated"},
+                "platelets":     {"typical": 220,  "range": [100, 350],   "unit": "×10³/µL",    "note": "Normal to mildly decreased"},
+                "prothrombin":   {"typical": 10.8, "range": [9.5, 13.5],  "unit": "seconds",    "note": "Normal to mildly prolonged"},
+                "copper":        {"typical": 100,  "range": [40, 250],    "unit": "µg/dL",      "note": "Elevated — copper retention in PBC"},
+                "fib4_index":    {"typical": 1.8,  "range": [1.3, 2.67],  "unit": "index",      "note": "1.3–2.67 = intermediate fibrosis zone"},
+                "apri":          {"typical": 0.7,  "range": [0.5, 1.5],   "unit": "index",      "note": "0.5–1.5 = moderate fibrosis"},
+            }
+        },
+        "stage_2": {
+            "label": "Stage 3 — Severe Fibrosis",
+            "description": "Bridging fibrosis; approaching cirrhosis. Portal hypertension may begin.",
+            "parameters": {
+                "bilirubin":     {"typical": 2.5,  "range": [1.0, 8.0],   "unit": "mg/dL",      "note": "Elevated — liver struggling to process bilirubin"},
+                "albumin":       {"typical": 3.2,  "range": [2.5, 3.8],   "unit": "g/dL",       "note": "Mildly low — reduced synthetic function"},
+                "ast":           {"typical": 110,  "range": [60, 300],    "unit": "U/L",        "note": "Significantly elevated"},
+                "alk_phos":      {"typical": 500,  "range": [150, 2000],  "unit": "U/L",        "note": "Significantly elevated"},
+                "cholesterol":   {"typical": 320,  "range": [100, 800],   "unit": "mg/dL",      "note": "Variable — may drop in advanced disease"},
+                "triglycerides": {"typical": 125,  "range": [60, 300],    "unit": "mg/dL",      "note": "Mildly elevated"},
+                "platelets":     {"typical": 165,  "range": [80, 250],    "unit": "×10³/µL",    "note": "Decreased — portal hypertension effect"},
+                "prothrombin":   {"typical": 11.5, "range": [10.5, 15.0], "unit": "seconds",    "note": "Mildly prolonged — impaired factor synthesis"},
+                "copper":        {"typical": 160,  "range": [80, 400],    "unit": "µg/dL",      "note": "High — significant retention"},
+                "fib4_index":    {"typical": 3.5,  "range": [2.67, 6.5],  "unit": "index",      "note": "2.67–6.5 = severe fibrosis (EASL)"},
+                "apri":          {"typical": 1.8,  "range": [1.5, 3.0],   "unit": "index",      "note": "> 1.5 = significant fibrosis"},
+            }
+        },
+        "stage_3": {
+            "label": "Stage 4 — Cirrhosis",
+            "description": "End-stage liver disease. Portal hypertension, synthetic failure, risk of decompensation.",
+            "parameters": {
+                "bilirubin":     {"typical": 5.0,  "range": [2.0, 28.0],  "unit": "mg/dL",      "note": "Markedly elevated — severe cholestasis"},
+                "albumin":       {"typical": 3.0,  "range": [1.5, 3.5],   "unit": "g/dL",       "note": "Low — marked synthetic failure"},
+                "ast":           {"typical": 120,  "range": [30, 460],    "unit": "U/L",        "note": "High — may paradoxically fall in end-stage"},
+                "alk_phos":      {"typical": 800,  "range": [200, 14000], "unit": "U/L",        "note": "Very high"},
+                "cholesterol":   {"typical": 260,  "range": [50, 700],    "unit": "mg/dL",      "note": "Often low in decompensated cirrhosis"},
+                "triglycerides": {"typical": 100,  "range": [30, 400],    "unit": "mg/dL",      "note": "Variable"},
+                "platelets":     {"typical": 95,   "range": [20, 200],    "unit": "×10³/µL",    "note": "Low — splenomegaly / portal hypertension"},
+                "prothrombin":   {"typical": 12.5, "range": [10.5, 30.0], "unit": "seconds",    "note": "Prolonged — coagulopathy"},
+                "copper":        {"typical": 220,  "range": [80, 590],    "unit": "µg/dL",      "note": "Very high — severe copper retention"},
+                "fib4_index":    {"typical": 8.0,  "range": [6.5, 50.0],  "unit": "index",      "note": "> 6.5 = cirrhosis range (EASL)"},
+                "apri":          {"typical": 2.5,  "range": [2.0, 20.0],  "unit": "index",      "note": "> 2.0 = cirrhosis likely"},
+            }
+        },
+        "summary_table": {
+            "description": "Quick reference: key discriminating values between stages",
+            "rows": [
+                {
+                    "parameter": "Bilirubin (mg/dL)",
+                    "stage_1": "< 1.2  (normal)",
+                    "stage_2": "1.2 – 2.0",
+                    "stage_3": "2.0 – 5.0",
+                    "stage_4": "> 5.0"
+                },
+                {
+                    "parameter": "Albumin (g/dL)",
+                    "stage_1": "> 3.8  (normal)",
+                    "stage_2": "3.4 – 3.8",
+                    "stage_3": "2.8 – 3.4",
+                    "stage_4": "< 2.8"
+                },
+                {
+                    "parameter": "Platelets (×10³/µL)",
+                    "stage_1": "> 200  (normal)",
+                    "stage_2": "150 – 200",
+                    "stage_3": "100 – 150",
+                    "stage_4": "< 100"
+                },
+                {
+                    "parameter": "Prothrombin Time (sec)",
+                    "stage_1": "9 – 11.5",
+                    "stage_2": "10.5 – 12.5",
+                    "stage_3": "11.5 – 14.0",
+                    "stage_4": "> 14.0"
+                },
+                {
+                    "parameter": "AST / SGOT (U/L)",
+                    "stage_1": "10 – 60",
+                    "stage_2": "40 – 150",
+                    "stage_3": "80 – 250",
+                    "stage_4": "30 – 460 (variable)"
+                },
+                {
+                    "parameter": "FIB-4 Index",
+                    "stage_1": "< 1.3",
+                    "stage_2": "1.3 – 2.67",
+                    "stage_3": "2.67 – 6.5",
+                    "stage_4": "> 6.5"
+                },
+                {
+                    "parameter": "APRI Score",
+                    "stage_1": "< 0.5",
+                    "stage_2": "0.5 – 1.5",
+                    "stage_3": "1.5 – 2.0",
+                    "stage_4": "> 2.0"
+                },
+            ],
+            "source": "Mayo Clinic PBC trial dataset + EASL/AASLD clinical guidelines"
+        }
+    }
+    return ranges
 
 
 # ======================== LAB REPORT OCR ENDPOINT ========================

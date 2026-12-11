@@ -26,11 +26,10 @@ const RISK_ICONS = {
 };
 
 const STAGE_DESCRIPTIONS = {
-  stage_0: { label: 'Stage 0', sub: 'Normal Liver', color: '#10b981' },
-  stage_1: { label: 'Stage 1', sub: 'Mild Fibrosis', color: '#84cc16' },
-  stage_2: { label: 'Stage 2', sub: 'Moderate Fibrosis', color: '#f59e0b' },
-  stage_3: { label: 'Stage 3', sub: 'Severe Fibrosis', color: '#ef4444' },
-  stage_4: { label: 'Stage 4', sub: 'Cirrhosis', color: '#7f1d1d' },
+  stage_0: { label: 'Stage 1', sub: 'Mild Fibrosis',      color: '#84cc16' },
+  stage_1: { label: 'Stage 2', sub: 'Moderate Fibrosis',  color: '#f59e0b' },
+  stage_2: { label: 'Stage 3', sub: 'Severe Fibrosis',    color: '#ef4444' },
+  stage_3: { label: 'Stage 4', sub: 'Cirrhosis',          color: '#7f1d1d' },
 };
 
 const ResultsPage = ({ prediction: initialPrediction }) => {
@@ -169,15 +168,15 @@ const ResultsPage = ({ prediction: initialPrediction }) => {
   const probabilities = pred.probabilities || {};
   const stage = pred.stage || 'stage_0';
   const riskLevel = (pred.risk_level || 'low').toLowerCase();
-  const stageInfo = STAGE_DESCRIPTIONS[stage] || STAGE_DESCRIPTIONS.stage_0;
+  const stageInfo = STAGE_DESCRIPTIONS[stage] || STAGE_DESCRIPTIONS['stage_0'];
   const riskColor = RISK_COLORS[riskLevel] || '#64748b';
   const riskBg = RISK_BG[riskLevel] || '#f8fafc';
   const confidence = pred.confidence || 0;
   const recommendations = pred.recommendations || [];
-  const needsConsultation = ['medium', 'high', 'critical'].includes(riskLevel) || ['stage_2', 'stage_3', 'stage_4'].includes(stage);
+  const needsConsultation = ['medium', 'high', 'critical'].includes(riskLevel) || ['stage_1', 'stage_2', 'stage_3'].includes(stage);
 
   const cirrhosisRisk = Object.entries(probabilities)
-    .filter(([s]) => ['stage_2', 'stage_3', 'stage_4'].includes(s))
+    .filter(([s]) => ['stage_1', 'stage_2', 'stage_3'].includes(s))
     .reduce((sum, [, v]) => sum + v, 0) * 100;
 
   return (

@@ -1,8 +1,4 @@
 {
-  "dataset": "datasets\\final_train.csv",
-  "samples": 16524,
-  "train_size": 13219,
-  "test_size": 3305,
   "features": [
     "Age",
     "Sex",
@@ -27,12 +23,56 @@
     "Bili_Alb",
     "PT_proxy"
   ],
-  "method": "standard",
-  "accuracy_test": 0.8711043872919818,
-  "f1_weighted": 0.8707730256307459,
-  "auc_weighted": 0.9689241554442458,
-  "standard_accuracy": 0.8711043872919818,
-  "ordinal_accuracy": 0.848411497730711,
-  "blend_accuracy": 0.8711043872919818,
-  "blend_alpha": 1.0
+  "n_features": 22,
+  "n_classes": 4,
+  "stage_labels": {
+    "0": "Stage 1 - Mild Fibrosis",
+    "1": "Stage 2 - Moderate Fibrosis",
+    "2": "Stage 3 - Severe Fibrosis",
+    "3": "Stage 4 - Cirrhosis"
+  },
+  "dataset": "datasets\\final_train.csv",
+  "total_samples": 16524,
+  "train_size": 13219,
+  "test_size": 3305,
+  "accuracy_test": 0.858396,
+  "f1_weighted": 0.858181,
+  "auc_weighted": 0.966165,
+  "cv_accuracy_by_model": {
+    "xgb_model": 0.8399,
+    "lgbm_model": 0.8552,
+    "gb_model": 0.845,
+    "rf_model": 0.7582
+  },
+  "ensemble_weights": {
+    "xgb_model": 0.3,
+    "lgbm_model": 0.3,
+    "gb_model": 0.25,
+    "rf_model": 0.15
+  },
+  "feature_importance": {
+    "Age": 0.022303,
+    "Sex": 0.052257,
+    "Ascites": 0.05411,
+    "Hepatomegaly": 0.118143,
+    "Spiders": 0.046079,
+    "Edema": 0.06697,
+    "Bilirubin": 0.026893,
+    "Cholesterol": 0.053961,
+    "Albumin": 0.034819,
+    "Copper": 0.023636,
+    "Alk_Phos": 0.031399,
+    "SGOT": 0.033845,
+    "Tryglicerides": 0.03307,
+    "Platelets": 0.044631,
+    "Prothrombin": 0.037822,
+    "N_Days": 0.036937,
+    "Log_NDays": 0.035213,
+    "FIB4": 0.058458,
+    "APRI": 0.091275,
+    "ALBI": 0.024255,
+    "Bili_Alb": 0.029864,
+    "PT_proxy": 0.044058
+  },
+  "classification_report": "              precision    recall  f1-score   support\n\n      Stage1       0.84      0.84      0.84       826\n      Stage2       0.81      0.83      0.82       826\n      Stage3       0.85      0.81      0.83       827\n      Stage4       0.94      0.96      0.95       826\n\n    accuracy                           0.86      3305\n   macro avg       0.86      0.86      0.86      3305\nweighted avg       0.86      0.86      0.86      3305\n"
 }

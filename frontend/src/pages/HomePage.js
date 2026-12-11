@@ -72,9 +72,20 @@ const HomePage = ({ onLogin }) => {
           role: 'patient'
         });
       }
-    } catch (err) {
-      setError(err.response?.data?.detail || 'An error occurred');
-    } finally {
+  } catch (err) {
+  console.error('Registration/Login Error:', err);
+  console.error('API Response:', err.response?.data);
+
+  const detail = err.response?.data?.detail;
+
+  if (Array.isArray(detail)) {
+    setError(detail.map(item => item.msg).join(', '));
+  } else if (typeof detail === 'string') {
+    setError(detail);
+  } else {
+    setError(err.message || 'Unable to connect to the server');
+  }
+} finally {
       setLoading(false);
     }
   };

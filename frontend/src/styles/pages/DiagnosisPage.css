@@ -976,3 +976,317 @@
   line-height: 1.5;
 }
 .platelets-note .info-icon { font-size: 1.1em; flex-shrink: 0; }
+
+/* ══ Report type pick-one toggle ═══════════════════════════════════════════ */
+.report-type-toggle {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+  flex-wrap: wrap;
+}
+
+.report-type-btn {
+  flex: 1;
+  min-width: 200px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 1.2rem 1rem;
+  border: 2px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fafbff;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.report-type-btn:hover {
+  border-color: #94a3b8;
+  background: #f1f5f9;
+}
+
+.report-type-btn.active {
+  border-color: #10b981;
+  background: #f0fdf4;
+  box-shadow: 0 0 0 3px rgba(16,185,129,0.12);
+}
+
+.report-type-icon { font-size: 2em; }
+
+.report-type-label {
+  font-weight: 700;
+  font-size: 0.95em;
+  color: #1e293b;
+}
+
+.report-type-btn.active .report-type-label { color: #065f46; }
+
+.report-type-desc {
+  font-size: 0.8em;
+  color: #94a3b8;
+}
+
+.report-type-or {
+  font-weight: 800;
+  font-size: 1em;
+  color: #94a3b8;
+  flex-shrink: 0;
+  padding: 0 0.25rem;
+}
+
+/* Scan upload section */
+.scan-upload-section {
+  margin-bottom: 1.5rem;
+}
+
+/* Imaging section header inside labs tab */
+.imaging-section { margin-top: 2rem; }
+.imaging-section-header { margin-bottom: 0.75rem; }
+.imaging-section-header h4 { font-size: 1em; color: #475569; margin-bottom: 0.2rem; }
+
+/* optional-step badge on mode card */
+.optional-step {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+/* ══ Symptom info descriptions ══════════════════════════════════════════════ */
+.checkbox-label-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.symptom-info {
+  font-size: 0.75em;
+  font-weight: 400;
+  color: #64748b;
+  line-height: 1.4;
+}
+
+.checkbox-card.checked .symptom-info {
+  color: #065f46;
+}
+
+.checkbox-card {
+  align-items: flex-start;
+  padding: 0.9rem 1rem;
+}
+
+.symptom-info-text {
+  font-size: 0.85em;
+  color: #64748b;
+  background: #f8fafc;
+  border-left: 3px solid #cbd5e1;
+  padding: 0.6rem 0.9rem;
+  border-radius: 0 6px 6px 0;
+  margin-bottom: 0.75rem;
+  line-height: 1.5;
+}
+
+/* ══ Two-mode card layout — wider cards ══════════════════════════════════════ */
+.mode-cards.two-modes {
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  max-width: 820px;
+}
+
+/* ══ Info icon tooltip ══════════════════════════════════════════════════════ */
+.info-icon-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  margin-left: 5px;
+}
+
+.info-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85em;
+  color: #94a3b8;
+  padding: 0 2px;
+  line-height: 1;
+  transition: color 0.15s;
+  vertical-align: middle;
+}
+
+.info-btn:hover { color: #667eea; }
+
+.info-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%);
+  background: #1e293b;
+  color: #f1f5f9;
+  font-size: 0.8em;
+  font-weight: 400;
+  line-height: 1.5;
+  padding: 0.6rem 0.85rem;
+  border-radius: 8px;
+  width: 240px;
+  z-index: 999;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+  white-space: normal;
+  pointer-events: auto;
+}
+
+.info-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: #1e293b;
+}
+
+.info-close {
+  display: block;
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+  font-size: 0.75em;
+  margin-top: 0.4rem;
+  padding: 0;
+  text-align: right;
+  width: 100%;
+}
+
+.info-close:hover { color: #f1f5f9; }
+
+/* checkbox label with info icon */
+.checkbox-card {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  padding: 0.75rem 0.9rem;
+}
+
+.checkbox-label-text {
+  flex: 1;
+  font-weight: 500;
+  font-size: 0.93em;
+}
+
+/* plain emoji info icon (no tooltip, just static) */
+.info-icon-plain {
+  font-size: 1.1em;
+  flex-shrink: 0;
+}
+
+/* lab group info icon inline with label */
+.lab-group label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+/* ══ Two-mode wider cards ════════════════════════════════════════════════════ */
+.mode-cards.two-modes {
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  max-width: 820px;
+}
+
+/* ══ Extracted lab values summary grid ════════════════════════════════════ */
+.extracted-summary {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 10px;
+}
+
+.extracted-summary strong {
+  display: block;
+  font-size: 0.85em;
+  color: #166534;
+  margin-bottom: 0.75rem;
+}
+
+.lab-values-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0.5rem;
+}
+
+.lab-value-chip {
+  display: flex;
+  flex-direction: column;
+  padding: 0.5rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: white;
+  position: relative;
+}
+
+.lab-value-chip.ocr-filled {
+  border-color: #10b981;
+  background: #f0fdf4;
+}
+
+.lab-value-chip.default-val {
+  opacity: 0.75;
+}
+
+.lvc-label {
+  font-size: 0.72em;
+  color: #64748b;
+  font-weight: 600;
+}
+
+.lvc-val {
+  font-size: 0.9em;
+  font-weight: 700;
+  color: #1e293b;
+  margin-top: 0.1rem;
+}
+
+.lvc-unit {
+  font-size: 0.7em;
+  font-weight: 400;
+  color: #94a3b8;
+}
+
+.lvc-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 0.6em;
+  font-weight: 700;
+  background: #10b981;
+  color: white;
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+/* ══ OCR invalid / random image error block ════════════════════════════════ */
+.ocr-invalid, .ocr-insufficient {
+  background: #fff1f2;
+  border: 1.5px solid #fca5a5;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+}
+
+.ocr-invalid-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  text-align: center;
+  padding: 0.5rem 0;
+}
+
+.ocr-invalid-icon { font-size: 2em; }
+
+.ocr-invalid-msg {
+  font-size: 0.88em;
+  color: #9f1239;
+  line-height: 1.5;
+  font-weight: 500;
+}

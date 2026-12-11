@@ -63,7 +63,7 @@ const DashboardPage = () => {
     );
   }
 
-  const { total_diagnoses = 0, average_confidence = 0, risk_counts = {} } = stats || {};
+  const { total_diagnoses = 0, risk_counts = {} } = stats || {};
   const criticalAlerts = (risk_counts.critical || 0) + (risk_counts.high || 0);
 
   return (
@@ -90,15 +90,6 @@ const DashboardPage = () => {
               <h3>Total Diagnoses</h3>
               <div className="kpi-value">{total_diagnoses}</div>
               <p>AI Screening Assessments</p>
-            </div>
-          </div>
-
-          <div className="kpi-card confidence">
-            <div className="kpi-icon"><Activity size={23} /></div>
-            <div className="kpi-info">
-              <h3>Avg. AI Confidence</h3>
-              <div className="kpi-value">{(average_confidence * 100).toFixed(1)}%</div>
-              <p>Model Prediction Certitude</p>
             </div>
           </div>
 
