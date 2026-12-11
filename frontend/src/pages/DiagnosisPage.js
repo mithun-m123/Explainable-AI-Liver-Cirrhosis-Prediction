@@ -719,7 +719,7 @@ const DiagnosisPage = ({ onPrediction }) => {
                             <p className="ocr-missing">⚠️ Could not read: {ocrResult.missing.map(m => LAB_FIELDS.find(x => x.name === m)?.label || m).join(', ')}. The prediction will use the extracted values only.</p>
                           )}
                         </>
-                      )}
+                      ) : null}
                     </div>
                   )}
                 </div>
