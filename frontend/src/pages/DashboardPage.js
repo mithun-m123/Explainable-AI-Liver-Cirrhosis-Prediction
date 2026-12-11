@@ -22,9 +22,9 @@ const DashboardPage = () => {
         setLoading(true);
         // Fetch stats, trends, and risk distribution in parallel
         const [statsData, trendsData, distData] = await Promise.all([
-          analyticsAPI.getUserStats(),
-          analyticsAPI.getDiagnosisTrends(null, range),
-          analyticsAPI.getRiskDistribution()
+          analyticsAPI.userStats(),
+          analyticsAPI.trends(range),
+          analyticsAPI.riskDistribution()
         ]);
 
         setStats(statsData);

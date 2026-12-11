@@ -7,9 +7,9 @@ An explainable AI-powered web application for non-invasive liver cirrhosis stagi
 ## Features
 
 - **Multi-model ensemble prediction** — RF + GradBoost + XGBoost soft-voted on 15 Mayo Clinic PBC features
-- **Medical image analysis** — HOG + texture + LBP feature classifier with optional CNN (EfficientNet)
+- **Ultrasound fibrosis screening (experimental)** — image classifier estimates ultrasound fibrosis class F0-F4
 - **Explainability** — SHAP feature importance + Grad-CAM heatmaps
-- **Lab report OCR** — Auto-extract values from uploaded lab report images (Tesseract)
+- **Lab report OCR** — Upload a lab report separately from manual entry; optionally attach an ultrasound for a separate experimental fibrosis estimate. OCR requires Tesseract; predictions can use the values OCR recognizes without guessing missing values.
 - **Medical chatbot** — Rule-based fallback; upgrades to Groq/OpenAI/LangChain RAG when configured
 - **PDF reports** — Auto-generated per-diagnosis reports
 - **Role-based access** — `patient`, `doctor`, `admin` roles with JWT auth
@@ -294,8 +294,8 @@ pip install tensorflow>=2.15.0
 2. Set `GROQ_API_KEY=your-key` in `.env`
 
 ### Enable Lab Report OCR
-1. Install [Tesseract OCR](https://github.com/tesseract-ocr/tesseract)
-2. `pip install pytesseract>=0.3.10`
+1. Install the [Tesseract OCR executable](https://github.com/tesseract-ocr/tesseract) and make sure it is on `PATH`.
+2. Install project dependencies with `pip install -r requirements.txt` (includes the `pytesseract` Python wrapper).
 
 ---
 
@@ -317,13 +317,21 @@ cd ai_pipeline
 python train_ml.py
 ```
 
-To retrain the EfficientNet imaging model:
+To train the partial-lab models used when fewer than nine lab values are available:
 ```bash
-cd ai_pipeline
-python train_dl.py
+python ai_pipeline/train_partial_lab.py
 ```
 
-Trained models are saved to `backend/models/`.
+These models are trained separately for each available-feature combination and use only lab fields supplied for a prediction. Partial-input estimates are experimental and may be less reliable when fewer values are available.
+
+To train the ultrasound fibrosis classifier from the downloaded Kaggle archive:
+```bash
+python ai_pipeline/train_ultrasound_fibrosis.py
+```
+
+The archive should be saved as `datasets/ultrasound_source/fibrosis_ultrasound.zip`. The dataset is [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) according to its Kaggle page; cite the dataset and share adapted material under the same license. It is attributed to Joo et al., [“Classification of Liver Fibrosis From Heterogeneous Ultrasound Image”](https://doi.org/10.1109/ACCESS.2023.3240216), IEEE Access (2023).
+
+The Kaggle archive does not provide patient identifiers in the stage folders, so the script reports an image-level stratified holdout and cannot guarantee a patient-disjoint evaluation. Model results are experimental and not for clinical diagnosis. The trained model and evaluation metadata are saved to `backend/models/`.
 
 ---
 

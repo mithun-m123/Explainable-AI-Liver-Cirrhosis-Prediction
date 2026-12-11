@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 import numpy as np
+import pandas as pd
 
 warnings.filterwarnings("ignore")
 logger = logging.getLogger(__name__)
@@ -53,6 +54,21 @@ FEATURE_NAMES = [
     "N_Days", "Log_NDays",
     "FIB4", "APRI", "ALBI", "Bili_Alb", "PT_proxy",
 ]
+LAB_FEATURES = [
+    "Bilirubin", "Cholesterol", "Albumin", "Copper", "Alk_Phos",
+    "SGOT", "Tryglicerides", "Platelets", "Prothrombin",
+]
+LAB_INPUT_FEATURES = {
+    "bilirubin": "Bilirubin",
+    "cholesterol": "Cholesterol",
+    "albumin": "Albumin",
+    "copper": "Copper",
+    "alk_phos": "Alk_Phos",
+    "ast": "SGOT",
+    "triglycerides": "Tryglicerides",
+    "platelets": "Platelets",
+    "prothrombin": "Prothrombin",
+}
 
 # Ensemble weights matching training (blend_config.json)
 ENSEMBLE_WEIGHTS = {
@@ -168,6 +184,11 @@ class HybridModelHandler:
         self.lgbm     = _load_model("lgbm_model.pkl")
         self.gb       = _load_model("gb_model.pkl")
         self.rf       = _load_model("rf_model.pkl")
+        # Best-single / lab-only models (optional, from remote pipeline)
+        self.best     = _load_model("symptom_model.pkl")
+        self.lab_only = _load_model("lab_only_model.pkl")
+        # Partial-lab ensemble keyed by available-field subsets
+        self.partial_lab_models = _load_model("partial_lab_models.joblib") or {}
         self.metadata = _load_metadata()
 
         # ── Image model (trained on 6323 F0-F4 ultrasound images, 98.7% acc) ──
@@ -205,6 +226,41 @@ class HybridModelHandler:
             logger.warning("Image model not found — scan predictions will use ML ensemble fallback.")
 
     # ── Public API ────────────────────────────────────────────────────────────
+
+    async def predict_labs(self, labs: Dict[str, float]) -> PredictionResult:
+        if not self.partial_lab_models:
+            raise RuntimeError(
+                "Partial laboratory model is not trained. Run ai_pipeline/train_partial_lab.py."
+            )
+
+        provided_fields = [field for field in LAB_INPUT_FEATURES if field in labs]
+        if not provided_fields:
+            raise ValueError("At least one laboratory value is required.")
+        feature_subset = tuple(LAB_INPUT_FEATURES[field] for field in provided_fields)
+        model = self.partial_lab_models.get(feature_subset)
+        if model is None:
+            raise RuntimeError(
+                "The partial laboratory model does not support this input combination. "
+                "Run ai_pipeline/train_partial_lab.py."
+            )
+
+        values = [labs[field] for field in provided_fields]
+        features = pd.DataFrame([values], columns=feature_subset)
+        probabilities = model.predict_proba(features)[0]
+        classes = model.classes_
+        predicted_class = int(np.argmax(probabilities))
+        confidence = float(probabilities[predicted_class])
+        return PredictionResult(
+            stage=f"stage_{predicted_class}",
+            stage_description=STAGE_DESCRIPTIONS[predicted_class],
+            confidence=round(confidence, 4),
+            risk_level=RISK_LEVELS[predicted_class],
+            probabilities={f"stage_{int(stage)}": round(float(probability), 4)
+                           for stage, probability in zip(classes, probabilities)},
+            recommendations=self._recommendations(predicted_class, confidence),
+            follow_up_required=predicted_class >= 1,
+            specialist_referral=predicted_class >= 2,
+        )
 
     async def predict(
         self,

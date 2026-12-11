@@ -101,8 +101,6 @@ const ResultsPage = ({ prediction: initialPrediction }) => {
     navigator.geolocation.getCurrentPosition(({ coords }) => {
       setLocation({ latitude: coords.latitude, longitude: coords.longitude });
       fetchNearbyProviders(coords.latitude, coords.longitude);
-      const query = encodeURIComponent('hepatologist gastroenterologist liver specialist');
-      window.open(`https://www.google.com/maps/search/${query}/@${coords.latitude},${coords.longitude},13z`, '_blank', 'noopener,noreferrer');
       setLocationStatus('found');
     }, () => { setLocationStatus('manual'); setLocationError('We could not access your location. Search by city or postcode instead.'); }, { enableHighAccuracy: false, timeout: 8000 });
   };
@@ -121,8 +119,14 @@ const ResultsPage = ({ prediction: initialPrediction }) => {
         return { id: provider.id, name, type: tags.amenity === 'hospital' ? 'Hospital' : tags.amenity === 'clinic' ? 'Clinic' : 'Doctors', address: address || null, phone: tags.phone || tags['contact:phone'] || null, mapUrl: `https://www.google.com/maps/search/?api=1&query=${center.lat},${center.lon}`, searchUrl: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${name} ${address}`)}` };
       }).filter(provider => provider.name !== 'Healthcare provider' || provider.address).slice(0, 8);
       setProviders(mapped);
-      if (!mapped.length) setLocationError('No listed providers were found within 10 km. Try searching by city or postcode.');
-    } catch (err) { setLocationError('Nearby provider details could not be loaded. You can still search by city or postcode.'); }
+      if (!mapped.length) {
+        setLocationStatus('manual');
+        setLocationError('No listed providers were found within 10 km. Try searching by city or postcode.');
+      }
+    } catch {
+      setLocationStatus('manual');
+      setLocationError('Nearby provider details could not be loaded. You can still search by city or postcode.');
+    }
     finally { setProvidersLoading(false); }
   };
 
@@ -165,6 +169,8 @@ const ResultsPage = ({ prediction: initialPrediction }) => {
 
   const pred = prediction.prediction || prediction;
   const explanations = prediction.explanations;
+  const ultrasoundResult = explanations?.ultrasound_result;
+  const labInputCoverage = explanations?.lab_input_coverage;
   const probabilities = pred.probabilities || {};
   const stage = pred.stage || 'stage_0';
   const riskLevel = (pred.risk_level || 'low').toLowerCase();
@@ -174,6 +180,9 @@ const ResultsPage = ({ prediction: initialPrediction }) => {
   const confidence = pred.confidence || 0;
   const recommendations = pred.recommendations || [];
   const needsConsultation = ['medium', 'high', 'critical'].includes(riskLevel) || ['stage_1', 'stage_2', 'stage_3'].includes(stage);
+  const mapsSearchUrl = location
+    ? `https://www.google.com/maps/search/${encodeURIComponent('hepatologist gastroenterologist liver specialist')}/@${location.latitude},${location.longitude},13z`
+    : null;
 
   const cirrhosisRisk = Object.entries(probabilities)
     .filter(([s]) => ['stage_1', 'stage_2', 'stage_3'].includes(s))
@@ -208,19 +217,42 @@ const ResultsPage = ({ prediction: initialPrediction }) => {
           </div>
         </div>
 
-        {needsConsultation && <div className="consultation-card consultation-priority" role="region" aria-label="Nearby doctor consultation">
+        {ultrasoundResult && (
+          <section className="ultrasound-result-card" aria-label="Ultrasound fibrosis estimate">
+            <div>
+              <span className="consultation-kicker">Separate experimental estimate</span>
+              <h2>Ultrasound fibrosis stage</h2>
+              <p><strong>{ultrasoundResult.stage}</strong> — {ultrasoundResult.stage_label}</p>
+              {ultrasoundResult.confidence != null && (
+                <p>Model confidence: {(ultrasoundResult.confidence * 100).toFixed(1)}%</p>
+              )}
+              <p className="ultrasound-disclaimer">This estimate is from the ultrasound model and is not combined with the laboratory prediction. It is for research and screening only.</p>
+            </div>
+          </section>
+        )}
+
+        {labInputCoverage && (
+          <section className="lab-coverage-card" aria-label="Laboratory input coverage">
+            <h2>Laboratory values used</h2>
+            <p>{labInputCoverage.provided_count} of {labInputCoverage.total_fields} available fields: {labInputCoverage.provided_fields.join(', ')}</p>
+            {labInputCoverage.reliability_note && <p className="ultrasound-disclaimer">{labInputCoverage.reliability_note}</p>}
+          </section>
+        )}
+
+        <div className={`consultation-card${needsConsultation ? ' consultation-priority' : ''}`} role="region" aria-label="Nearby doctor consultation">
           <div className="consultation-icon"><Stethoscope size={25} /></div>
           <div className="consultation-copy">
             <span className="consultation-kicker">{needsConsultation ? 'Recommended next step' : 'Care directory'}</span>
             <h2>{needsConsultation ? 'Speak with a liver specialist nearby' : 'Find a liver specialist nearby'}</h2>
             <p>{needsConsultation ? 'Your result suggests follow-up with a hepatologist or gastroenterologist. Find local care and bring this report to your appointment.' : 'Search for a hepatologist or gastroenterologist near you. This screening result does not replace a medical consultation.'}</p>
-            {consultationOpen && locationStatus === 'manual' && <form className="location-form" onSubmit={openManualSearch}><input name="location" type="text" placeholder="City or postcode" aria-label="City or postcode" /><button type="submit" className="location-submit"><ExternalLink size={16} /> Search area</button></form>}
+            {(locationStatus === 'manual' || !location) && <form className="location-form" onSubmit={openManualSearch}><input name="location" type="text" placeholder="City or postcode" aria-label="City or postcode" /><button type="submit" className="location-submit"><ExternalLink size={16} /> Search area</button></form>}
             {consultationOpen && locationError && <small className="location-error">{locationError}</small>}
-            {consultationOpen && locationStatus === 'found' && <small className="location-success"><PhoneCall size={14} /> Search opened in a new tab. Call the clinic before visiting.</small>}
+            {locationStatus === 'found' && <small className="location-success"><PhoneCall size={14} /> Check provider details and call the clinic before visiting.</small>}
+            {mapsSearchUrl && <a className="consultation-button" href={mapsSearchUrl} target="_blank" rel="noreferrer"><ExternalLink size={16} /> Open nearby specialists in Maps</a>}
             {consultationOpen && providersLoading && <div className="provider-loading">Searching nearby hospitals and clinics...</div>}
             {providers.length > 0 && <div className="provider-list">{providers.map(provider => <article className="provider-item" key={`${provider.id}-${provider.name}`}><div><strong>{provider.name}</strong><span>{provider.type}</span></div><p><MapPin size={14} /> {provider.address || 'Address not listed'}</p><p><PhoneCall size={14} /> {provider.phone || 'Phone not listed'}</p>{(!provider.address || !provider.phone) && <a className="provider-contact-link" href={provider.searchUrl} target="_blank" rel="noreferrer">Find missing contact details <ExternalLink size={13} /></a>}<a href={provider.mapUrl} target="_blank" rel="noreferrer">Open map <ExternalLink size={13} /></a></article>)}</div>}
           {!consultationOpen && <button className="consultation-button" onClick={findNearbyDoctors}><Navigation size={17} /> Find nearby doctors</button>}
-          </div></div>}
+          </div></div>
 
         {/* ── Metrics Row ── */}
         <div className="metrics-row">

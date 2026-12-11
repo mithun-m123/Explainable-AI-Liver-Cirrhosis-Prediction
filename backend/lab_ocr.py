@@ -110,7 +110,7 @@ FIELD_PATTERNS = [
     # or "110 × 10³/µL" which reads as 110.0 directly.
     # Numbers like "110000" (no comma) exceed the (20, 600) bound and are discarded.
     ("platelets",
-     [r"platelet\s*count",             # "Platelet Count" — most common label
+     [r"platelet\s*(?:count)?",        # "Platelet Count" — most common label
       r"platelets?\b",
       r"\bplt\b",
       r"thrombocyte"],
@@ -498,6 +498,9 @@ _BOUNDS = {
 
 
 def _sanity_clip(field: str, value: float) -> Optional[float]:
+    if field == "platelets" and 50000 <= value <= 500000:
+        return value / 1000.0
+
     bounds = _BOUNDS.get(field)
     if bounds is None:
         return value

@@ -1,0 +1,130 @@
+{
+  "dataset": "vibhingupta028/liver-histopathology-fibrosis-ultrasound-images",
+  "dataset_url": "https://www.kaggle.com/datasets/vibhingupta028/liver-histopathology-fibrosis-ultrasound-images",
+  "dataset_license": "CC BY-SA 4.0 as declared on Kaggle; attribute the source and share adaptations alike.",
+  "modality": "liver ultrasound JPG/PNG",
+  "stages": [
+    "F0",
+    "F1",
+    "F2",
+    "F3",
+    "F4"
+  ],
+  "accepted_image_counts": {
+    "F0": 317,
+    "F1": 296,
+    "F2": 308,
+    "F3": 308,
+    "F4": 307
+  },
+  "excluded_conflicting_filename_images": 40,
+  "excluded_duplicate_images": 4747,
+  "excluded_invalid_images": 0,
+  "split_method": "stratified image-level 80/20 split; patient IDs are not supplied in the archive",
+  "patient_disjoint_test_split": false,
+  "clinical_notice": "Experimental image classifier trained on a community-hosted dataset. The archive does not expose patient identifiers, so validation is image-level and may not be patient-disjoint. Not for clinical diagnosis.",
+  "model_type": "experimental five-class ultrasound fibrosis classifier",
+  "algorithm": "RBF SVC with standardized HOG, texture, color and intensity histogram features",
+  "image_size": [
+    128,
+    128
+  ],
+  "feature_count": 742,
+  "training_images": 1228,
+  "test_images": 308,
+  "test_accuracy": 0.6590909090909091,
+  "test_macro_f1": 0.663069463869464,
+  "training_cv_accuracy_mean": 0.6335519907766315,
+  "training_cv_accuracy_std": 0.013041501609798355,
+  "training_cv_macro_f1_mean": 0.6317723280407219,
+  "training_cv_macro_f1_std": 0.014251707360513077,
+  "classification_report": {
+    "F0": {
+      "precision": 0.9545454545454546,
+      "recall": 0.984375,
+      "f1-score": 0.9692307692307692,
+      "support": 64.0
+    },
+    "F1": {
+      "precision": 0.5686274509803921,
+      "recall": 0.4915254237288136,
+      "f1-score": 0.5272727272727272,
+      "support": 59.0
+    },
+    "F2": {
+      "precision": 0.43209876543209874,
+      "recall": 0.5645161290322581,
+      "f1-score": 0.48951048951048953,
+      "support": 62.0
+    },
+    "F3": {
+      "precision": 0.49206349206349204,
+      "recall": 0.5,
+      "f1-score": 0.496,
+      "support": 62.0
+    },
+    "F4": {
+      "precision": 0.9574468085106383,
+      "recall": 0.7377049180327869,
+      "f1-score": 0.8333333333333334,
+      "support": 61.0
+    },
+    "accuracy": 0.6590909090909091,
+    "macro avg": {
+      "precision": 0.6809563943064152,
+      "recall": 0.6556242941587718,
+      "f1-score": 0.663069463869464,
+      "support": 308.0
+    },
+    "weighted avg": {
+      "precision": 0.6829293635799604,
+      "recall": 0.6590909090909091,
+      "f1-score": 0.6658274150092333,
+      "support": 308.0
+    }
+  },
+  "confusion_matrix_labels": [
+    "F0",
+    "F1",
+    "F2",
+    "F3",
+    "F4"
+  ],
+  "confusion_matrix": [
+    [
+      63,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      2,
+      29,
+      15,
+      12,
+      1
+    ],
+    [
+      0,
+      11,
+      35,
+      16,
+      0
+    ],
+    [
+      0,
+      6,
+      25,
+      31,
+      0
+    ],
+    [
+      1,
+      5,
+      6,
+      4,
+      45
+    ]
+  ]
+}
